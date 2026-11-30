@@ -13,6 +13,7 @@ public sealed class MongoDbContext
 {
     public const string ReviewsCollection = "reviews";
     public const string DiscussionsCollection = "discussions";
+    public const string ProcessedEventsCollection = "processedEvents";   // Лаб. 08: ідемпотентність споживачів
 
     public MongoDbContext(IOptions<MongoDbOptions> options)
     {
@@ -36,4 +37,5 @@ public sealed class MongoDbContext
 
     public IMongoCollection<Review> Reviews => Database.GetCollection<Review>(ReviewsCollection);
     public IMongoCollection<Discussion> Discussions => Database.GetCollection<Discussion>(DiscussionsCollection);
+    public IMongoCollection<MongoDB.Bson.BsonDocument> ProcessedEvents => Database.GetCollection<MongoDB.Bson.BsonDocument>(ProcessedEventsCollection);
 }

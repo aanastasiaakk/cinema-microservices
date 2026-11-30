@@ -1,3 +1,4 @@
+using Catalog.Bll.Events;
 using Catalog.Bll.Caching;
 using Catalog.Bll.Diagnostics;
 using AutoMapper;
@@ -16,7 +17,7 @@ namespace Catalog.Bll.Services;
 /// Правила самої сутності (ціна &gt; 0, один основний жанр) перевіряє Movie; сервіс перевіряє правила,
 /// для яких потрібні інші дані з БД (унікальність назви+року, існування жанрів, наявність сеансів).
 /// </summary>
-public sealed class MovieService(IUnitOfWork uow, IMapper mapper, TimeProvider clock, ITwoLevelCache cache,
+public sealed class MovieService(IUnitOfWork uow, IMapper mapper, TimeProvider clock, ITwoLevelCache cache, ICatalogEventPublisher events,
                                  ILogger<MovieService> logger) : IMovieService
 {
     public async Task<PagedResult<MovieListItemDto>> GetListAsync(MovieQuery query, CancellationToken ct)
@@ -75,6 +76,23 @@ public sealed class MovieService(IUnitOfWork uow, IMapper mapper, TimeProvider c
         await uow.SaveChangesAsync(ct);
         await cache.InvalidateAsync("MoviePriceChanged", ct, CacheKeys.Movie(id));
         logger.LogInformation("Movie {MovieId} price changed {OldPrice} -> {NewPrice}", id, old, price);
+    }
+
+    public async Task RenameAsync(long id, string title, CancellationToken ct)
+    {
+        using var activity = CatalogTelemetry.Source.StartActivity("RenameMovie");
+        activity?.SetTag("movie.id", id);
+        var movie = await GetWithDetailsOrThrowAsync(id, ct);           // з сеансами — для інвалідації їхнього кешу
+        var oldTitle = movie.Title;
+        if (await uow.Movies.ExistsByTitleAndYearAsync(title.Trim(), movie.ReleaseYear, exceptId: id, ct))
+            throw new ConflictException($"Movie '{title}' ({movie.ReleaseYear}) already exists");
+
+        movie.Rename(title);                                            // правила назви — у сутності
+        await uow.SaveChangesAsync(ct);                                 // 1) зміни збережено
+        await cache.InvalidateAsync("MovieRenamed", ct,
+            [CacheKeys.Movie(id), .. movie.Showtimes.Select(s => CacheKeys.Showtime(s.Id))]);
+        logger.LogInformation("Movie {MovieId} renamed '{OldTitle}' -> '{NewTitle}'", id, oldTitle, movie.Title);
+        await events.MovieRenamedAsync(id, movie.ReleaseYear, oldTitle, movie.Title, ct);   // 2) лише тоді — подія
     }
 
     public async Task DeactivateAsync(long id, CancellationToken ct)

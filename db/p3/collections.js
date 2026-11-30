@@ -196,4 +196,7 @@ rdb.discussionMessages.createIndex({ discussionId: 1, createdAt: 1 }, { name: "i
 // Запит: топ фільмів за рейтингом
 rdb.movieRatings.createIndex({ average: -1, count: -1 }, { name: "ix_movieRatings_top" });
 
+// processedEvents (Лаб. 08): журнал оброблених інтеграційних подій — повторна доставка не обробляється вдруге
+rdb.processedEvents.createIndex({ eventId: 1 }, { name: "ux_processed_events_event_id", unique: true });
+
 print("collections.js: OK");

@@ -20,6 +20,12 @@ public sealed class CreateShowtimeDto
     [Required] public string Language { get; set; } = "uk";
 }
 
+public sealed class ChangeShowtimePriceDto
+{
+    [Range(typeof(decimal), "0.01", "100000", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)]
+    public decimal Price { get; set; }
+}
+
 /// <summary>Параметри розкладу: фільтри за фільмом, залом і періодом; сортування startsAt | price.</summary>
 public sealed class ShowtimeQuery
 {

@@ -1,3 +1,4 @@
+using Catalog.Bll.Events;
 using Catalog.Bll.Diagnostics;
 using AutoMapper;
 using Catalog.Bll.Caching;
@@ -11,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Catalog.Bll.Services;
 
-public sealed class ShowtimeService(IUnitOfWork uow, IMapper mapper, ITwoLevelCache cache, TimeProvider clock,
+public sealed class ShowtimeService(IUnitOfWork uow, IMapper mapper, ITwoLevelCache cache, TimeProvider clock, ICatalogEventPublisher events,
                                     ILogger<ShowtimeService> logger) : IShowtimeService
 {
     public async Task<PagedResult<ShowtimeDto>> GetListAsync(ShowtimeQuery query, CancellationToken ct)
@@ -39,8 +40,8 @@ public sealed class ShowtimeService(IUnitOfWork uow, IMapper mapper, ITwoLevelCa
         activity?.SetTag("hall.id", input.HallId);
         var movie = await uow.Movies.GetByIdAsync(input.MovieId, ct)
                     ?? throw new EntityNotFoundException(nameof(Movie), input.MovieId);
-        _ = await uow.Halls.GetByIdAsync(input.HallId, ct)
-            ?? throw new EntityNotFoundException(nameof(Hall), input.HallId);
+        var hall = await uow.Halls.GetByIdAsync(input.HallId, ct)
+                   ?? throw new EntityNotFoundException(nameof(Hall), input.HallId);
         if (await uow.Showtimes.IsHallBusyAsync(input.HallId, input.StartsAt, ct))
             throw new ConflictException($"Hall {input.HallId} already has a showtime at {input.StartsAt:yyyy-MM-dd HH:mm}");
 
@@ -53,6 +54,8 @@ public sealed class ShowtimeService(IUnitOfWork uow, IMapper mapper, ITwoLevelCa
 
         logger.LogInformation("Showtime {ShowtimeId} created: movie {MovieId}, hall {HallId}, {StartsAt}",
             showtime.Id, input.MovieId, input.HallId, input.StartsAt);
+        // ЛИШЕ після успішного збереження — подія для копії сеансу в Bookings
+        await events.ShowtimeScheduledAsync(Snapshot(showtime, movie, hall), ct);
         return await GetByIdAsync(showtime.Id, ct);
     }
 
@@ -63,7 +66,29 @@ public sealed class ShowtimeService(IUnitOfWork uow, IMapper mapper, ITwoLevelCa
         await uow.SaveChangesAsync(ct);
         await cache.InvalidateAsync("ShowtimeCancelled", ct, CacheKeys.Showtime(id), CacheKeys.Movie(showtime.MovieId));
         logger.LogInformation("Showtime {ShowtimeId} cancelled, status {Status}", id, "Cancelled");
+        await events.ShowtimeChangedAsync(await SnapshotAsync(showtime, ct), "cancelled", ct);
     }
+
+    public async Task ChangePriceAsync(long id, decimal price, CancellationToken ct)
+    {
+        var showtime = await uow.Showtimes.GetByIdAsync(id, ct) ?? throw new EntityNotFoundException(nameof(Showtime), id);
+        var old = showtime.Price;
+        showtime.ChangePrice(price);                                   // правило ціни — у сутності
+        await uow.SaveChangesAsync(ct);                                // 1) зміни збережено
+        await cache.InvalidateAsync("ShowtimePriceChanged", ct, CacheKeys.Showtime(id), CacheKeys.Movie(showtime.MovieId));
+        logger.LogInformation("Showtime {ShowtimeId} price changed {OldPrice} -> {NewPrice}", id, old, price);
+        await events.ShowtimeChangedAsync(await SnapshotAsync(showtime, ct), "price", ct);   // 2) лише тоді — подія
+    }
+
+    private async Task<ShowtimeSnapshot> SnapshotAsync(Showtime showtime, CancellationToken ct)
+    {
+        var movie = await uow.Movies.GetByIdAsync(showtime.MovieId, ct) ?? throw new EntityNotFoundException(nameof(Movie), showtime.MovieId);
+        var hall = await uow.Halls.GetByIdAsync(showtime.HallId, ct) ?? throw new EntityNotFoundException(nameof(Hall), showtime.HallId);
+        return Snapshot(showtime, movie, hall);
+    }
+
+    private static ShowtimeSnapshot Snapshot(Showtime s, Movie movie, Hall hall) =>
+        new(s.Id, movie.Id, movie.Title, hall.Id, hall.Name, hall.Rows * hall.SeatsPerRow, s.StartsAt, s.Price, s.Language, s.IsCancelled);
 
     public Task<IReadOnlyList<HallDto>> GetHallsAsync(CancellationToken ct)
         => cache.GetOrCreateAsync(CacheKeys.Halls, CachePolicy.Reference, async token =>

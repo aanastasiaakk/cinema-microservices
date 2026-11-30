@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Bookings.Bll\Bookings.Bll.csproj" />
     <ProjectReference Include="..\..\..\Platform.ServiceDefaults\Platform.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\..\Platform.EventBus\Platform.EventBus.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- SQL-скрипти Лаб. 01 (db/p1) копіюються у вихідну папку для ініціалізації порожньої БД

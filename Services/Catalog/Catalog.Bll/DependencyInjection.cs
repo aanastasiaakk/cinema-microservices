@@ -1,3 +1,5 @@
+using Catalog.Bll.Events;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Catalog.Bll.Caching;
 using Catalog.Bll.Interfaces;
 using Catalog.Bll.Mapping;
@@ -16,6 +18,8 @@ public static class DependencyInjection
         services.AddScoped<IMovieService, MovieService>();
         services.AddScoped<IGenreService, GenreService>();
         services.AddScoped<IShowtimeService, ShowtimeService>();
+        // порт подій (Лаб. 08): Catalog.Api підміняє його RabbitMQ-реалізацією
+        services.TryAddScoped<ICatalogEventPublisher, NullCatalogEventPublisher>();
 
         // IMemoryCache (з SizeLimit) і IDistributedCache (Redis) реєструє хост — Program.cs Catalog.Api
         services.AddSingleton<CatalogCacheMetrics>();

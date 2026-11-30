@@ -33,12 +33,14 @@ public sealed class UnitOfWork : IUnitOfWork
         Bookings = new BookingRepository(_connection, () => _transaction);
         Showtimes = new ShowtimeRepository(_connection, () => _transaction);
         Payments = new PaymentRepository(_connection, () => _transaction);
+        ProcessedEvents = new ProcessedEventRepository(_connection, () => _transaction);
     }
 
     public ICustomerRepository Customers { get; }
     public IBookingRepository Bookings { get; }
     public IShowtimeRepository Showtimes { get; }
     public IPaymentRepository Payments { get; }
+    public IProcessedEventRepository ProcessedEvents { get; }
 
     public bool HasActiveTransaction => _transaction is not null;
 

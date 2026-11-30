@@ -18,6 +18,7 @@ public sealed class MeteredMovieService(IMovieService inner, CatalogMetrics metr
     }
 
     public Task ChangePriceAsync(long id, decimal price, CancellationToken ct) => Change("price", () => inner.ChangePriceAsync(id, price, ct));
+    public Task RenameAsync(long id, string title, CancellationToken ct) => Change("renamed", () => inner.RenameAsync(id, title, ct));
     public Task DeactivateAsync(long id, CancellationToken ct) => Change("deactivated", () => inner.DeactivateAsync(id, ct));
     public Task ActivateAsync(long id, CancellationToken ct) => Change("activated", () => inner.ActivateAsync(id, ct));
 
@@ -59,6 +60,9 @@ public sealed class MeteredShowtimeService(IShowtimeService inner, CatalogMetric
         await Timing.MeasureAsync(metrics, "showtime.cancel", async () => { await inner.CancelAsync(id, ct); return true; });
         metrics.ShowtimeCancelled();
     }
+
+    public Task ChangePriceAsync(long id, decimal price, CancellationToken ct)
+        => Timing.MeasureAsync(metrics, "showtime.price", async () => { await inner.ChangePriceAsync(id, price, ct); return true; });
 
     public Task<IReadOnlyList<HallDto>> GetHallsAsync(CancellationToken ct) => Timing.MeasureAsync(metrics, "hall.list", () => inner.GetHallsAsync(ct));
 }

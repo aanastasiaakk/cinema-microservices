@@ -39,7 +39,8 @@ public class ArchitectureTests
     public void Infrastructure_and_WebApi_point_inwards()
     {
         Assert.Equal(["Reviews.Application", "Reviews.Domain"], Refs("Reviews.Infrastructure").Projects.Order());
-        // Лаб. 05: WebApi додатково підключає спільні налаштування платформи (Platform.ServiceDefaults)
-        Assert.Equal(["Platform.ServiceDefaults", "Reviews.Application", "Reviews.Infrastructure"], Refs("Reviews.WebApi").Projects.Order());
+        // Лаб. 05: WebApi додатково підключає спільні налаштування платформи (Platform.ServiceDefaults),
+        // Лаб. 08 — спільну шину подій (Platform.EventBus); Domain і Application від них не залежать
+        Assert.Equal(["Platform.EventBus", "Platform.ServiceDefaults", "Reviews.Application", "Reviews.Infrastructure"], Refs("Reviews.WebApi").Projects.Order());
     }
 }

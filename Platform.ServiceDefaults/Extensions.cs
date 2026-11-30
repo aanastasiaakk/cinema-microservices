@@ -26,6 +26,9 @@ public static class Extensions
     /// <summary>Префікс власних ActivitySource бізнес-операцій: Cinema.Bookings, Cinema.Catalog, Cinema.Reviews…</summary>
     public const string CinemaActivitySourcePrefix = "Cinema.";
 
+    /// <summary>Spans публікації й обробки подій (Platform.EventBus, Лаб. 08) і їхні метрики.</summary>
+    public const string MessagingActivitySource = "Platform.Messaging";
+
     /// <summary>Джерело spans драйвера MongoDB (DiagnosticsActivityEventSubscriber).</summary>
     public const string MongoActivitySource = "MongoDB.Driver.Core.Extensions.DiagnosticSources";
 
@@ -113,6 +116,7 @@ public static class Extensions
                 .AddMeter(CacheMetrics.MeterName)                                      // cache.hits / cache.misses (L1/L2)
                 .AddMeter(BusinessMeters)                                              // бізнес-метрики сервісів (Лаб. 07)
                 .AddMeter("Polly")                                                     // resilience.polly.* (OnRetry, OnCircuitOpened…)
+                .AddMeter(MessagingActivitySource)                                     // messaging.published / consumed (Лаб. 08)
                 .AddMeter(CinemaActivitySourcePrefix + "*")
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
@@ -126,6 +130,7 @@ public static class Extensions
                     .AddSource(builder.Environment.ApplicationName)
                     .AddSource(CinemaActivitySourcePrefix + "*")                           // власні spans бізнес-операцій
                     .AddSource(MongoActivitySource)                                        // команди MongoDB (Лаб. 04)
+                    .AddSource(MessagingActivitySource)                                    // publish / process через RabbitMQ (Лаб. 08)
                     .AddAspNetCoreInstrumentation(o =>
                         o.Filter = ctx => !ctx.Request.Path.StartsWithSegments(HealthEndpointPath)
                                           && !ctx.Request.Path.StartsWithSegments("/grpc.health.v1.Health")

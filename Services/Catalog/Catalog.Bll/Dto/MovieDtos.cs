@@ -54,6 +54,12 @@ public sealed class ChangePriceDto
     public decimal Price { get; set; }
 }
 
+public sealed class RenameMovieDto
+{
+    [Required, StringLength(200, MinimumLength = 1)]
+    public string Title { get; set; } = "";
+}
+
 public sealed class AddMovieGenreDto
 {
     [Range(1, int.MaxValue)]

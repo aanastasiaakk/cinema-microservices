@@ -1,6 +1,7 @@
 using System.Reflection;
 using Bookings.Api.Grpc;
 using Bookings.Api.HealthChecks;
+using Bookings.Api.IntegrationEvents;
 using Bookings.Api.Metrics;
 using Bookings.Api.Middleware;
 using Bookings.Bll.Interfaces;
@@ -9,6 +10,7 @@ using Bookings.Bll.Services;
 using Bookings.Dal;
 using Bookings.Dal.Infrastructure;
 using Bookings.Dal.Interfaces;
+using Platform.EventBus;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -37,6 +39,16 @@ builder.Services.AddHostedService<BookingsSnapshotService>();
 // ---------- Health checks (Лаб. 07): booking-db (SELECT 1) + gRPC Health Checking Protocol ----------
 builder.Services.AddBookingHealthChecks(connectionString);
 builder.Services.AddScoped<IShowtimeService, ShowtimeService>();
+
+// ---------- Лаб. 08: споживач подій Каталогу (RabbitMQ) → локальна копія dbo.Showtimes ----------
+builder.AddEventBus();                                   // Aspire.RabbitMQ.Client: AddRabbitMQClient("messaging") + health check
+builder.Services.AddScoped<ShowtimeScheduledHandler>();  // обробник на тип події, у scope повідомлення
+builder.Services.AddScoped<ShowtimeChangedHandler>();
+builder.Services.AddScoped<MovieRenamedHandler>();
+builder.Services.AddEventConsumer(CatalogSubscription.Bookings, events => events
+    .On<ShowtimeScheduledIntegrationEvent, ShowtimeScheduledHandler>()
+    .On<ShowtimeChangedIntegrationEvent, ShowtimeChangedHandler>()
+    .On<MovieRenamedIntegrationEvent, MovieRenamedHandler>());
 builder.Services.AddSingleton(TimeProvider.System);
 
 // AutoMapper: усі профілі з BLL одним викликом (централізовано)
@@ -78,6 +90,10 @@ if (app.Configuration.GetValue<bool>("Database:ApplyScripts"))
     await DatabaseInitializer.ApplyAsync(connectionString, scripts,
         app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseInitializer"));
 }
+
+// Лаб. 08: SQL-міграції Bookings.Dal/Migrations (ProcessedEvents, Showtimes.IsCancelled) — ідемпотентні, при кожному старті
+await MigrationRunner.ApplyAsync(connectionString,
+    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("MigrationRunner"));
 
 // Порядок: кореляційний Id → лог запиту (бачить фінальний статус) → глобальний обробник помилок
 app.UseCorrelationId();

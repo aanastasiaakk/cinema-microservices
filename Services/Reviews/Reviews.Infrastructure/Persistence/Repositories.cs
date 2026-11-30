@@ -13,6 +13,32 @@ namespace Reviews.Infrastructure.Persistence;
 /// (photos, pros, watchedFormat … — гнучка схема) лишаються недоторканими, бо документ не замінюється цілком.
 /// Якщо документ уже змінив хтось інший — MatchedCount = 0 → ConflictException (409).
 /// </summary>
+/// <summary>
+/// Лаб. 08: оновлення денормалізованої назви фільму в усіх документах колекції (updateMany за movieId).
+/// movieTitleSyncedAt — час останньої застосованої події: старіша подія, що прийшла пізніше, нічого не перезапише.
+/// Операція ідемпотентна: повтор тієї самої події не знаходить документів (movieTitleSyncedAt уже = occurredAt).
+/// </summary>
+internal static class MovieTitleSync
+{
+    public const string SyncedAtField = "movieTitleSyncedAt";
+
+    public static async Task<long> ApplyAsync<T>(IMongoCollection<T> collection, long movieId, string movieTitle,
+                                                 DateTime occurredAt, CancellationToken ct) where T : BaseEntity
+    {
+        // BSON Date зберігає мілісекунди — обрізаємо, щоб повтор тієї самої події дав рівність, а не «новішу» подію
+        occurredAt = new DateTime(occurredAt.Ticks - occurredAt.Ticks % TimeSpan.TicksPerMillisecond, DateTimeKind.Utc);
+        var f = Builders<T>.Filter;
+        var filter = f.Eq("movieId", movieId) & (f.Exists(SyncedAtField, false) | f.Lt(SyncedAtField, occurredAt));
+        var update = Builders<T>.Update
+            .Set("movieTitle", movieTitle)
+            .Set(SyncedAtField, occurredAt)
+            .Inc(e => e.Version, 1)                    // зміна документа → нова версія (оптимістична конкурентність)
+            .CurrentDate("updatedAt");
+        var result = await collection.UpdateManyAsync(filter, update, cancellationToken: ct);
+        return result.ModifiedCount;
+    }
+}
+
 internal static class VersionedUpdate
 {
     public static async Task ApplyAsync<T>(IMongoCollection<T> collection, T entity, int expectedVersion,
@@ -60,15 +86,8 @@ public sealed class ReviewRepository(MongoDbContext context) : IReviewRepository
     public Task UpdateAsync(Review review, int expectedVersion, CancellationToken ct = default)
         => VersionedUpdate.ApplyAsync(_reviews, review, expectedVersion, OptionalFields, "Review", ct);
 
-    public async Task<long> RenameMovieAsync(long movieId, string movieTitle, CancellationToken ct = default)
-    {
-        var result = await _reviews.UpdateManyAsync(
-            r => r.MovieId == movieId,
-            Builders<Review>.Update.Set(r => r.MovieTitle, movieTitle).Inc(r => r.Version, 1)
-                                   .CurrentDate(r => r.UpdatedAt),
-            cancellationToken: ct);
-        return result.ModifiedCount;
-    }
+    public Task<long> RenameMovieAsync(long movieId, string movieTitle, DateTime occurredAt, CancellationToken ct = default)
+        => MovieTitleSync.ApplyAsync(_reviews, movieId, movieTitle, occurredAt, ct);
 }
 
 public sealed class DiscussionRepository(MongoDbContext context) : IDiscussionRepository
@@ -87,4 +106,7 @@ public sealed class DiscussionRepository(MongoDbContext context) : IDiscussionRe
 
     public Task UpdateAsync(Discussion discussion, int expectedVersion, CancellationToken ct = default)
         => VersionedUpdate.ApplyAsync(_discussions, discussion, expectedVersion, OptionalFields, "Discussion", ct);
+
+    public Task<long> RenameMovieAsync(long movieId, string movieTitle, DateTime occurredAt, CancellationToken ct = default)
+        => MovieTitleSync.ApplyAsync(_discussions, movieId, movieTitle, occurredAt, ct);
 }

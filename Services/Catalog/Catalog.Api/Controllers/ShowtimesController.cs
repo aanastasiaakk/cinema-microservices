@@ -44,6 +44,18 @@ public sealed class ShowtimesController(IShowtimeService showtimes) : Controller
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
+    /// <summary>Змінити ціну сеансу (Лаб. 08): публікується ShowtimeChanged → копія сеансу в Bookings; проданi квитки не змінюються.</summary>
+    [HttpPut("showtimes/{id:long}/price")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ChangePrice(long id, ChangeShowtimePriceDto input, CancellationToken ct)
+    {
+        await showtimes.ChangePriceAsync(id, input.Price, ct);
+        return NoContent();
+    }
+
     /// <summary>Скасувати сеанс.</summary>
     [HttpPost("showtimes/{id:long}/cancel")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

@@ -13,6 +13,7 @@ public interface IUnitOfWork : IAsyncDisposable
     IBookingRepository Bookings { get; }
     IShowtimeRepository Showtimes { get; }
     IPaymentRepository Payments { get; }
+    IProcessedEventRepository ProcessedEvents { get; }
 
     bool HasActiveTransaction { get; }
 

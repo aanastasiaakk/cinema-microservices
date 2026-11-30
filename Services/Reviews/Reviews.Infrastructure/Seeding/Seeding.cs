@@ -149,6 +149,10 @@ public sealed class IndexCreationService(MongoDbContext context, IOptions<MongoD
         var created = new List<string>();
         created.AddRange(await context.Reviews.Indexes.CreateManyAsync(reviewIndexes, ct));
         created.AddRange(await context.Discussions.Indexes.CreateManyAsync(discussionIndexes, ct));
+        // Лаб. 08: унікальний eventId — повторна доставка події не буде оброблена вдруге
+        created.Add(await context.ProcessedEvents.Indexes.CreateOneAsync(new CreateIndexModel<MongoDB.Bson.BsonDocument>(
+            Builders<MongoDB.Bson.BsonDocument>.IndexKeys.Ascending("eventId"),
+            new CreateIndexOptions { Name = "ux_processed_events_event_id", Unique = true }), cancellationToken: ct));
         return created;
     }
 

@@ -6,6 +6,8 @@ using Reviews.Infrastructure;
 using Reviews.WebApi.Contracts;
 using Reviews.WebApi.Grpc;
 using Reviews.WebApi.HealthChecks;
+using Reviews.WebApi.IntegrationEvents;
+using Platform.EventBus;
 using Reviews.WebApi.Metrics;
 using Reviews.WebApi.Infrastructure;
 using Serilog;
@@ -47,6 +49,12 @@ builder.Services.AddReviewsHealthChecks();
 builder.Services.AddSingleton<ReviewMetrics>();
 // першим у pipeline MediatR (найзовнішній), щоб виміряти і відхилені валідацією запити
 builder.Services.Insert(0, ServiceDescriptor.Transient(typeof(MediatR.IPipelineBehavior<,>), typeof(MetricsBehavior<,>)));
+
+// ---------- Лаб. 08: споживач подій Каталогу (RabbitMQ) → movieTitle у відгуках і обговореннях ----------
+builder.AddEventBus();                                   // Aspire.RabbitMQ.Client: AddRabbitMQClient("messaging") + health check
+builder.Services.AddScoped<MovieRenamedHandler>();
+builder.Services.AddEventConsumer(CatalogSubscription.Reviews, events => events
+    .On<MovieRenamedIntegrationEvent, MovieRenamedHandler>());
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(o =>

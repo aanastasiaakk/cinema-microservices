@@ -1113,3 +1113,93 @@ curl -i -H "Cache-Control: no-cache" $GW/api/aggregator/bookings/999999/full
 * [03-business-metric-operation-duration.jpg](docs/lab07/03-business-metric-operation-duration.jpg): гістограма `bookings.operation.duration` (p50/p90/p99, теги operation і status).
 * [04-resources-health-checks.jpg](docs/lab07/04-resources-health-checks.jpg): Resources зі статусами, посилання WaitFor і health check ресурсу.
 * [05-health-ready-degraded-redis-down.png](docs/lab07/05-health-ready-degraded-redis-down.png): `/health/ready` з Degraded при зупиненому Redis, а також liveness 200 і readiness 503 при зупиненому SQL Server.
+
+## 17. Лаб. 08: подієва архітектура на RabbitMQ (Platform.EventBus)
+
+Каталог (власник фільмів і сеансів) публікує **інтеграційні події**, а Бронювання і Відгуки оновлюють свої копії даних за політикою дублювання з розділу 3. Синхронних викликів між сервісами для цього немає: узгодженість досягається *eventually*, за десятки мілісекунд.
+
+### 17.1. Брокер і топологія
+
+* **AppHost:** `AddRabbitMQ("messaging").WithDataVolume("cinema-rabbitmq-data").WithManagementPlugin(port: 15672).WithLifetime(Persistent)`. Публікатор catalog-api і споживачі bookings-api та reviews-api отримують `.WithReference(rabbit).WaitFor(rabbit)`. Логін і пароль генерує Aspire (параметри в user-secrets AppHost).
+* **Підключення:** пакет `Aspire.RabbitMQ.Client` 13.6.5 (RabbitMQ.Client 7.x, асинхронний `IChannel`). `builder.AddEventBus()` викликає `AddRabbitMQClient("messaging")`: singleton `IConnection`, телеметрія і health check `RabbitMQ.Client`. Перевірка має теги `messaging` і `ready` та статус Degraded при збої: HTTP API працює далі, а події доставляться після відновлення брокера. Без рядка `ConnectionStrings:messaging` (запуск без Aspire, тести) реєструється `NullEventPublisher`, і споживачі не стартують.
+* **Топологія оголошується в коді при старті** (`Platform.EventBus/Topology.cs`):
+
+| Об'єкт | Тип | Призначення |
+|---|---|---|
+| `catalog-events` | topic, durable | події Каталогу, routing key `сутність.подія` |
+| `catalog-events.dlx` | direct, durable | dead-letter exchange |
+| `bookings.catalog-sync` | queue, durable, `x-dead-letter-exchange` = dlx | `showtime.scheduled`, `showtime.changed`, `movie.renamed` |
+| `reviews.catalog-sync` | queue, durable, `x-dead-letter-exchange` = dlx | `movie.renamed` |
+| `{queue}.dlq` | queue, durable, прив'язана до dlx ключем `{queue}` | кожен сервіс бачить лише свої відхилені повідомлення |
+
+### 17.2. Події та публікація
+
+| Подія (`Catalog.Api/IntegrationEvents`) | Routing key | Коли | Хто споживає |
+|---|---|---|---|
+| `ShowtimeScheduledIntegrationEvent` | `showtime.scheduled` | `POST /api/showtimes` | bookings (новий рядок копії `dbo.Showtimes`) |
+| `ShowtimeChangedIntegrationEvent` (`Change` = `price` / `cancelled`) | `showtime.changed` | `PUT /api/showtimes/{id}/price`, `POST .../cancel` | bookings (ціна, скасування) |
+| `MovieRenamedIntegrationEvent` | `movie.renamed` | `PUT /api/movies/{id}/title` | bookings (`Showtimes.MovieTitle`), reviews (`movieTitle` у відгуках і обговореннях) |
+
+* Базовий `IntegrationEvent` — незмінний `record` з `EventId`, `OccurredAt`, `CorrelationId` і `SchemaVersion` (властивості `init`). Назви подій у минулому часі. Дані самодостатні: подія несе повний знімок сеансу (назва фільму, зал, місткість, час, ціна), тож споживачу не треба звертатися до Каталогу.
+* `IEventPublisher` → `RabbitMqEventPublisher`: JSON camelCase (`EventBusJson.Options`), `BasicProperties` з `Persistent = true`, `ContentType = application/json`, `MessageId = EventId`, `Type` = назва події, заголовки `x-correlation-id`, `x-schema-version`, `x-occurred-at` і W3C `traceparent`. Канал працює з **publisher confirms**: `PublishAsync` завершується, коли брокер підтвердив прийом. Кожна публікація логується.
+* **Публікація лише після збереження:** у `ShowtimeService` (`CreateAsync`, `CancelAsync`, `ChangePriceAsync`) і `MovieService.RenameAsync` спочатку `SaveChangesAsync`, потім інвалідація кешу, і лише тоді `ICatalogEventPublisher` (порт у BLL, адаптер `CatalogIntegrationEventPublisher` в Api). Якщо збереження впало, події немає (тест `EventPublishingTests.Failed_save_publishes_nothing`). Якщо після збереження недоступний брокер, адаптер логує помилку з усіма даними події. Гарантовану доставку в цьому випадку дав би Transactional Outbox (таблиця подій у тій самій транзакції + фоновий відправник), він залишений як наступний крок.
+
+### 17.3. Споживачі
+
+* `EventConsumerService : BackgroundService` (`Platform.EventBus/EventConsumer.cs`), реєстрація: `builder.Services.AddEventConsumer(subscription, e => e.On<TEvent, THandler>())`. При старті: канал, топологія, `BasicQos(prefetch 10)`, `AsyncEventingBasicConsumer`, `BasicConsumeAsync(autoAck: false)`. Зупинка за `stoppingToken`, канал закривається в `StopAsync`.
+* Маршрутизація за `BasicProperties.Type`. На кожне повідомлення створюється окремий DI-scope, і в ньому — обробник свого типу.
+* **Рішення щодо підтвердження** (кожне логується з EventId, типом, чергою і CorrelationId):
+
+| Ситуація | Дія |
+|---|---|
+| обробка успішна | `BasicAck` |
+| некоректний JSON, невідомий тип, `x-schema-version` новіша за підтримувану, `PermanentEventException` | `BasicNack(requeue: false)` → DLX → `{queue}.dlq` одразу, без повторів |
+| тимчасова помилка (БД недоступна, таймаут) | копія повідомлення публікується в ту саму чергу (default exchange) з `x-retry-count + 1` і паузою 500 мс × спроба, оригінал підтверджується |
+| `x-retry-count` досяг `MaxRetries` (3) | `BasicNack(requeue: false)` → DLQ |
+
+Чому не `requeue: true`: повернуте повідомлення приходить без змін, лічильник спроб у ньому не зберегти, і «отруйне» повідомлення крутилося б нескінченно.
+
+### 17.4. Ідемпотентність і реплікація копій
+
+**Bookings (SQL Server, ADO.NET + Dapper).**
+* Міграція `Bookings.Dal/Migrations/001_ProcessedEvents.sql`: `dbo.ProcessedEvents(EventId UNIQUEIDENTIFIER PRIMARY KEY, EventType, Queue, OccurredAt, ProcessedAt)`. Міграція `002_Showtimes_IsCancelled.sql` додає `Showtimes.IsCancelled`. `MigrationRunner` застосовує ідемпотентні скрипти (вбудовані ресурси) при кожному старті.
+* Обробники `ShowtimeScheduledHandler`, `ShowtimeChangedHandler`, `MovieRenamedHandler` (`Bookings.Api/IntegrationEvents`) успадковують `IdempotentCatalogHandler`: **одна транзакція Unit of Work** — `ProcessedEvents.TryAddAsync(EventId)` (`INSERT ... WHERE NOT EXISTS` з `UPDLOCK, HOLDLOCK`, а PK як остання лінія захисту), потім зміна копії, потім `Commit`. Дублікат відкочується і пропускається. Збій до коміту не записує нічого, тому повтор безпечний.
+* Копія оновлюється з захистом від подій не по порядку: `SyncedAt` = `OccurredAt` останньої застосованої події, а `UPDATE ... WHERE SyncedAt < @OccurredAt`.
+* **Квитки не змінюються:** `Tickets.UnitPrice`, `MovieTitle`, `StartsAt` — знімок на момент покупки. На скасований сеанс нові бронювання не приймаються (`BookingService`).
+
+**Reviews (MongoDB, CQRS).**
+* `MovieRenamedHandler` (`Reviews.WebApi/IntegrationEvents`) надсилає команду MediatR `SyncMovieTitleCommand`, тож подія проходить той самий pipeline (Logging, Validation, Performance), що й HTTP-команди.
+* Колекція `processedEvents` з унікальним індексом `ux_processed_events_event_id` (`IndexCreationService` і `db/p3/collections.js`).
+* `updateMany` за `movieId` у `reviews` і `discussions`: `movieTitle` і `movieTitleSyncedAt`, умова `movieTitleSyncedAt < occurredAt`, плюс інвалідація кешу рейтингу. Aspire запускає MongoDB як standalone-сервер, де багатодокументних транзакцій немає. Тому порядок такий: перевірка `processedEvents`, потім ідемпотентне оновлення, потім запис EventId. Якщо збій станеться між останніми двома кроками, повторна доставка застосує ту саму назву без змін і лише допише EventId.
+
+Обсяг Лаб. 08 — події власника Каталогу (сеанси і назва фільму). Інші рядки таблиці розділу 3 (`CustomerRenamed` від Бронювань, `MovieRatingChanged` від Відгуків) реалізуються тим самим механізмом: свій exchange власника, `EventSubscription` споживача й ідемпотентний обробник. Рейтинг фільму сервіс відгуків рахує агрегацією, тому окремої копії `movieRatings.movieTitle` в коді немає.
+
+### 17.5. Трасування і логування
+
+* `TracePropagation`: при публікації Activity `catalog-events publish` (Producer) і **Inject** W3C `traceparent` / `tracestate` / baggage у заголовки (явний `TraceContextPropagator`, який не залежить від ініціалізації SDK). У споживачі **Extract** і Activity `{queue} process` типу **Consumer** з тегами `messaging.system`, `messaging.operation.type`, `messaging.destination.name`, `messaging.rabbitmq.destination.routing_key`, `messaging.message.id`, `messaging.rabbitmq.retry_count`.
+* `Platform.ServiceDefaults`: `.AddSource("Platform.Messaging")` і `.AddMeter("Platform.Messaging")` з лічильниками `messaging.published`, `messaging.consumed{outcome = ack | retry | dead_letter}` і гістограмою `messaging.process.duration`.
+* Споживач відкриває log scope з `CorrelationId`, `EventId`, `EventType`, `Queue`. Обробники логують ідентифікатори сутностей (`ShowtimeId`, `MovieId`) і нові значення. У Dashboard усі записи одного ланцюжка знаходяться фільтром `CorrelationId` або `Queue`.
+
+### 17.6. Перевірка (виконано на стенді 30.11.2026)
+
+| Сценарій | Результат |
+|---|---|
+| `PUT /api/showtimes/2/price` 180 → 195 через Gateway | за ≈ 50 мс `CinemaBooking.dbo.Showtimes` (Id 2) = 195, у `ProcessedEvents` з'явився EventId; 5 квитків на цей сеанс лишилися по 180.00 |
+| `PUT /api/movies/1/title` «Довбуш» → «Довбуш. Легенда Карпат» | нова назва у 2 відгуках і 1 обговоренні (MongoDB) та у 2 копіях сеансів (SQL); у квитках лишилася стара назва |
+| та сама подія ще раз (той самий EventId, ціна 999) через Management API | лог `Duplicate ... skipped`, ціна лишилася 195, у `ProcessedEvents` один запис |
+| bookings-api зупинено, змінено ціни сеансів 3 і 4 та назву фільму 3 | у черзі `bookings.catalog-sync` 3 повідомлення, 0 споживачів; після запуску всі 3 оброблено за 100 мс |
+| повідомлення з некоректним JSON через Management UI | `Permanent failure ... Malformed JSON` (Error), `bookings.catalog-sync.dlq` = 1, заголовки `x-death` reason `rejected` |
+| наскрізний trace | gateway → catalog-api `PUT` → SQL `UPDATE` → Redis → `catalog-events publish` → bookings-api `bookings.catalog-sync process` → SQL `INSERT ProcessedEvents` / `Showtimes` (один trace id) |
+
+**Тести** (106 зелених): `Platform.Tests/EventBusTests.cs` — контракти (init-only, camelCase JSON, назви DLX/DLQ) і інтеграційні тести зі справжнім RabbitMQ (`RABBITMQ_TEST=amqp://...`): публікація і споживання з тим самим EventId, CorrelationId і trace id; некоректний JSON і новіша версія схеми → DLQ без повторів; тимчасовий збій → 3 спроби, у DLQ `x-retry-count = 2`; повідомлення, опубліковані під час зупинки споживача, обробляються після старту. `Bookings.Tests/CatalogEventHandlerTests.cs` — транзакція, дублікат, відкат; на справжній БД: копія оновлюється, квитки — ні, дублікат і старіша подія пропускаються. `Reviews.Tests/MovieTitleSyncTests.cs` — назва в усіх документах фільму, дублікат і старіша подія, унікальний `eventId`. `Catalog.Tests/EventPublishingTests.cs` — подія після `SaveChanges` і жодної при збої БД.
+
+### 17.7. Знімки екрана для здачі (`docs/lab08/`)
+
+* [01-rabbitmq-exchanges.jpg](docs/lab08/01-rabbitmq-exchanges.jpg): exchanges `catalog-events` (topic) і `catalog-events.dlx` (direct).
+* [02-catalog-events-bindings.jpg](docs/lab08/02-catalog-events-bindings.jpg): bindings черг bookings і reviews.
+* [03-queues-bookings-stopped.jpg](docs/lab08/03-queues-bookings-stopped.jpg): черги з DLX/DLQ; bookings-api зупинено, 3 події чекають у черзі.
+* [04-publish-invalid-json.jpg](docs/lab08/04-publish-invalid-json.jpg): публікація некоректного JSON через Management UI.
+* [05-dlq-message.jpg](docs/lab08/05-dlq-message.jpg): повідомлення в `bookings.catalog-sync.dlq` із заголовками `x-death`.
+* [06-trace-http-publish-consume-db.jpg](docs/lab08/06-trace-http-publish-consume-db.jpg): наскрізний trace HTTP → Publish → Consume → DB.
+* [07-logs-by-correlation-id.jpg](docs/lab08/07-logs-by-correlation-id.jpg): структуровані логи обох сервісів за одним `CorrelationId`.
+* [08-restart-backlog-and-dlq-logs.jpg](docs/lab08/08-restart-backlog-and-dlq-logs.jpg): обробка накопичених подій після перезапуску bookings-api і Error-запис про відправку в DLQ.

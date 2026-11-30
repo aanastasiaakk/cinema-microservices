@@ -1,6 +1,9 @@
 using System.Globalization;
 using System.Reflection;
 using Catalog.Api.Grpc;
+using Catalog.Api.IntegrationEvents;
+using Catalog.Bll.Events;
+using Platform.EventBus;
 using Catalog.Api.HealthChecks;
 using Catalog.Api.Metrics;
 using Catalog.Bll.Interfaces;
@@ -69,6 +72,10 @@ builder.Services.AddSingleton<CatalogMetrics>();
 builder.Services.Decorate<IMovieService>((inner, sp) => new MeteredMovieService(inner, sp.GetRequiredService<CatalogMetrics>()));
 builder.Services.Decorate<IShowtimeService>((inner, sp) => new MeteredShowtimeService(inner, sp.GetRequiredService<CatalogMetrics>()));
 builder.Services.AddCatalogHealthChecks(builder.Configuration);
+
+// ---------- Лаб. 08: шина подій RabbitMQ (Aspire.RabbitMQ.Client, ConnectionStrings:messaging) ----------
+builder.AddEventBus();
+builder.Services.AddScoped<ICatalogEventPublisher, CatalogIntegrationEventPublisher>();   // замість Null-реалізації BLL
 
 builder.Services.AddControllers();
 

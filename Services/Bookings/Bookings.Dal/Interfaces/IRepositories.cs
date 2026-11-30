@@ -41,6 +41,23 @@ public interface IShowtimeRepository : IGenericRepository<Showtime>
 {
     Task<IReadOnlyList<Showtime>> GetUpcomingAsync(DateTime from, DateTime to, CancellationToken ct = default);
     Task<IReadOnlyList<(byte Row, byte Seat)>> GetTakenSeatsAsync(long showtimeId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Лаб. 08: вставити або оновити копію сеансу з події Каталогу. Застосовується, лише якщо подія НОВІША
+    /// за останню застосовану зміну (SyncedAt &lt; occurredAt). false — подія застаріла (прийшла не по порядку).
+    /// </summary>
+    Task<bool> UpsertFromCatalogAsync(Showtime showtime, DateTime occurredAt, CancellationToken ct = default);
+
+    /// <summary>Лаб. 08: нова назва фільму в усіх копіях його сеансів (квитки — знімок, не змінюються). Повертає кількість рядків.</summary>
+    Task<int> RenameMovieAsync(long movieId, string newTitle, DateTime occurredAt, CancellationToken ct = default);
+}
+
+/// <summary>Лаб. 08: журнал оброблених інтеграційних подій (ідемпотентність споживачів).</summary>
+public interface IProcessedEventRepository
+{
+    /// <summary>Записати EventId як оброблений (у поточній транзакції). false — подію вже оброблено раніше.</summary>
+    Task<bool> TryAddAsync(Guid eventId, string eventType, string queue, DateTime occurredAt, CancellationToken ct = default);
+    Task<bool> ExistsAsync(Guid eventId, CancellationToken ct = default);
 }
 
 /// <summary>Оплати (Dapper).</summary>

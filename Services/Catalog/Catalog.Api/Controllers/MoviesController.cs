@@ -57,6 +57,18 @@ public sealed class MoviesController(IMovieService movies) : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Перейменувати фільм (Лаб. 08): після збереження публікується MovieRenamed → копії назви в Bookings і Reviews.</summary>
+    [HttpPut("{id:long}/title")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Rename(long id, RenameMovieDto input, CancellationToken ct)
+    {
+        await movies.RenameAsync(id, input.Title, ct);
+        return NoContent();
+    }
+
     /// <summary>Зняти з афіші (409, якщо є майбутні сеанси).</summary>
     [HttpPost("{id:long}/deactivate")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

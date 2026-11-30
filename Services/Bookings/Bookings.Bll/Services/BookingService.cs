@@ -87,6 +87,8 @@ public sealed class BookingService(IUnitOfWork uow, IMapper mapper, TimeProvider
             {
                 var showtime = await uow.Showtimes.GetByIdAsync(requested.ShowtimeId, ct)
                                ?? throw new NotFoundException($"Showtime {requested.ShowtimeId} not found");
+                if (showtime.IsCancelled)   // Лаб. 08: копія отримала ShowtimeChanged(cancelled) з Каталогу
+                    throw new BusinessConflictException($"Showtime {showtime.Id} was cancelled");
                 if (showtime.StartsAt <= now)
                     throw new BusinessConflictException($"Showtime {showtime.Id} has already started");
                 if (await uow.Bookings.IsSeatTakenAsync(showtime.Id, requested.SeatRow, requested.SeatNumber, ct))

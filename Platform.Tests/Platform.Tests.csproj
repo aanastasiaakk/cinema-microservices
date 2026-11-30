@@ -18,6 +18,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Platform.Aggregator\Platform.Aggregator.csproj" />
+    <ProjectReference Include="..\Platform.EventBus\Platform.EventBus.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- фейкові gRPC-сервери для тестів Aggregator (ті самі контракти) -->

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Спільна шина подій на RabbitMQ: підключення (Aspire.RabbitMQ.Client), топологія з DLX/DLQ,
+       IEventPublisher, базовий consumer (BackgroundService, ручний ack, повтори, DLQ), передача trace-контексту. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Aspire.RabbitMQ.Client" Version="13.6.5" />
+    <PackageReference Include="OpenTelemetry.Api" Version="1.21.0" />
+  </ItemGroup>
+</Project>

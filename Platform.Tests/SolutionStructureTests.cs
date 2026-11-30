@@ -39,7 +39,17 @@ public class SolutionStructureTests
     {
         var refs = Refs(csproj);
         Assert.Contains("Platform.ServiceDefaults", refs);
-        Assert.DoesNotContain(refs, r => r.StartsWith("Platform.") && r != "Platform.ServiceDefaults");
+        Assert.Contains("Platform.EventBus", refs);                       // Лаб. 08: спільна шина подій
+        Assert.DoesNotContain(refs, r => r.StartsWith("Platform.") && r is not ("Platform.ServiceDefaults" or "Platform.EventBus"));
+    }
+
+    [Fact]
+    public void EventBus_is_in_solution_and_uses_Aspire_RabbitMQ_client()
+    {
+        Assert.Contains("Platform.EventBus/Platform.EventBus.csproj", File.ReadAllText(Path.Combine(Root, "Platform.slnx")));
+        var csproj = File.ReadAllText(Path.Combine(Root, "Platform.EventBus", "Platform.EventBus.csproj"));
+        Assert.Contains("Aspire.RabbitMQ.Client", csproj);
+        Assert.Empty(Refs("Platform.EventBus/Platform.EventBus.csproj"));      // бібліотека не залежить від сервісів
     }
 
     [Fact]

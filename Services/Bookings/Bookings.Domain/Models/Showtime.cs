@@ -13,5 +13,8 @@ public class Showtime
     public DateTime StartsAt { get; set; }
     public decimal BasePrice { get; set; }
     public int Capacity { get; set; }
+    /// <summary>Час останньої ЗАСТОСОВАНОЇ зміни з Каталогу (OccurredAt події) — захист від подій не по порядку.</summary>
     public DateTime SyncedAt { get; set; }
+    /// <summary>Сеанс скасовано в Каталозі (Лаб. 08, міграція 002).</summary>
+    public bool IsCancelled { get; set; }
 }

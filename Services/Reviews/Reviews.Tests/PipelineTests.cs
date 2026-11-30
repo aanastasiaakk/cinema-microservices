@@ -24,7 +24,7 @@ public class PipelineTests
         public Task<bool> ExistsAsync(long movieId, long customerId, CancellationToken ct = default) => Task.FromResult(AlreadyReviewed);
         public Task AddAsync(Review review, CancellationToken ct = default) { AddCalls++; return Task.CompletedTask; }
         public Task UpdateAsync(Review review, int expectedVersion, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<long> RenameMovieAsync(long movieId, string movieTitle, CancellationToken ct = default) => Task.FromResult(0L);
+        public Task<long> RenameMovieAsync(long movieId, string movieTitle, DateTime occurredAt, CancellationToken ct = default) => Task.FromResult(0L);
     }
 
     private static (ISender Sender, FakeRepository Repo, IServiceProvider Sp) Build()
