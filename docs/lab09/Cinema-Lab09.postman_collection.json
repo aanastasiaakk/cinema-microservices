@@ -1,0 +1,835 @@
+{
+  "info": {
+    "name": "Cinema — Лаб. 09: Identity + JWT, IdentityServer, Keycloak",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Flows Лаб. 09: Auth Service (register/login/refresh/…), IdentityServer (Client Credentials, Authorization Code + PKCE), Keycloak RPT і перевірка матриці permissions. Секрети — змінні колекції (беруться з user-secrets AppHost / pulumi stack output)."
+  },
+  "item": [
+    {
+      "name": "1. Auth Service (ASP.NET Identity + JWT)",
+      "item": [
+        {
+          "name": "register",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"olena\",\n  \"email\": \"olena@example.com\",\n  \"password\": \"Passw0rd1\",\n  \"displayName\": \"Olena\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "dev: листи (токен підтвердження)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{auth}}/auth/dev/emails",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Лише Development: mock email service"
+          }
+        },
+        {
+          "name": "verify-email",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/verify-email",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"token\": \"{{verifyToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "resend-verification",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/resend-verification",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"olena@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "login (access у тілі, refresh у HttpOnly cookie)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"olena\",\n  \"password\": \"Passw0rd1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json(); pm.collectionVariables.set('accessToken', j.accessToken);",
+                  "const j = pm.response.json(); pm.collectionVariables.set('userId', j.userId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "refresh-token (ротація, cookie)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/refresh-token",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json(); pm.collectionVariables.set('accessToken', j.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "revoke-token",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/revoke-token",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/logout",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "forgot-password",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/forgot-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"olena@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "reset-password",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/reset-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"olena@example.com\",\n  \"token\": \"{{resetToken}}\",\n  \"newPassword\": \"NewPassw0rd2\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "change-password",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/change-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"NewPassw0rd2\",\n  \"newPassword\": \"NewPassw0rd9\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /users (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/users",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /users/{id} (owner або Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/users/{{userId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "PUT /users/{id}",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{gateway}}/users/{{userId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"Olena K.\",\n  \"phoneNumber\": \"+380501112233\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /users/{id}/refresh-tokens",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/users/{{userId}}/refresh-tokens",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /users/{id}/roles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/users/{{userId}}/roles",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /users/{id}/roles (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/users/{{userId}}/roles",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"Admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "DELETE /users/{id}/roles/{role} (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gateway}}/users/{{userId}}/roles/Admin",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "DELETE /users/{id} (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gateway}}/users/{{userId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Без токена → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/bookings",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Duende IdentityServer (OAuth 2.0)",
+      "item": [
+        {
+          "name": "discovery document",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{identityServer}}/.well-known/openid-configuration",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Client Credentials (aggregator_service)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{identityServer}}/connect/token",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials"
+                },
+                {
+                  "key": "client_id",
+                  "value": "aggregator_service"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{aggregatorSecret}}"
+                },
+                {
+                  "key": "scope",
+                  "value": "bookings.read catalog.read reviews.read"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "У токені немає sub — лише ідентичність сервісу"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json(); pm.collectionVariables.set('ccToken', j.access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CC-токен → GET /api/bookings/1 (scope bookings.read)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/bookings/1",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ccToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "CC-токен → DELETE /api/bookings/1 (немає bookings.write) → 403",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{bookings}}/api/bookings/1",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ccToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Authorization Code (Postman → Get New Access Token)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/bookings",
+            "description": "Вкладка Authorization: OAuth 2.0, Authorization Code (With PKCE), client postman. Логін alice / Pass123$ на сторінці Quickstart UI.",
+            "auth": {
+              "type": "oauth2",
+              "oauth2": [
+                {
+                  "key": "grant_type",
+                  "value": "authorization_code_with_pkce"
+                },
+                {
+                  "key": "authUrl",
+                  "value": "{{identityServer}}/connect/authorize"
+                },
+                {
+                  "key": "accessTokenUrl",
+                  "value": "{{identityServer}}/connect/token"
+                },
+                {
+                  "key": "clientId",
+                  "value": "postman"
+                },
+                {
+                  "key": "clientSecret",
+                  "value": "secret"
+                },
+                {
+                  "key": "scope",
+                  "value": "openid profile roles bookings.read bookings.write catalog.read"
+                },
+                {
+                  "key": "redirect_uri",
+                  "value": "https://oauth.pstmn.io/v1/callback"
+                },
+                {
+                  "key": "useBrowser",
+                  "value": true
+                },
+                {
+                  "key": "tokenName",
+                  "value": "identityserver-postman"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Keycloak + Pulumi (permissions)",
+      "item": [
+        {
+          "name": "token: max.manager (cinema-tests, dev)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloak}}/realms/CinemaRealm/protocol/openid-connect/token",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "cinema-tests"
+                },
+                {
+                  "key": "username",
+                  "value": "max.manager"
+                },
+                {
+                  "key": "password",
+                  "value": "{{kcPassword}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json(); pm.collectionVariables.set('kcAccess', j.access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "RPT для bookings-api (authorization.permissions)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloak}}/realms/CinemaRealm/protocol/openid-connect/token",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "urn:ietf:params:oauth:grant-type:uma-ticket"
+                },
+                {
+                  "key": "audience",
+                  "value": "bookings-api"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{kcAccess}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json(); pm.collectionVariables.set('rptBookings', j.access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "manager → PUT /api/bookings/1 → 200",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{gateway}}/api/bookings/1",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contactPhone\": \"+380501112233\",\n  \"comment\": \"manager\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{rptBookings}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "manager → DELETE /api/bookings/999999 → 403",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gateway}}/api/bookings/999999",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{rptBookings}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "manager → POST /api/bookings/999999/approve → 404 (дозволено)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/api/bookings/999999/approve",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{rptBookings}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "RPT для payments-api (manager) → 403 від Keycloak",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloak}}/realms/CinemaRealm/protocol/openid-connect/token",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "urn:ietf:params:oauth:grant-type:uma-ticket"
+                },
+                {
+                  "key": "audience",
+                  "value": "payments-api"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{kcAccess}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "user/manager → GET /api/payments → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/payments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{rptBookings}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:5050"
+    },
+    {
+      "key": "auth",
+      "value": "http://localhost:5130"
+    },
+    {
+      "key": "bookings",
+      "value": "http://localhost:5080"
+    },
+    {
+      "key": "identityServer",
+      "value": "http://localhost:5200"
+    },
+    {
+      "key": "keycloak",
+      "value": "http://localhost:8090"
+    },
+    {
+      "key": "aggregatorSecret",
+      "value": "<user-secrets: Parameters:aggregator-client-secret>"
+    },
+    {
+      "key": "kcPassword",
+      "value": "<pulumi config get userPassword>"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "verifyToken",
+      "value": ""
+    },
+    {
+      "key": "resetToken",
+      "value": ""
+    },
+    {
+      "key": "ccToken",
+      "value": ""
+    },
+    {
+      "key": "kcAccess",
+      "value": ""
+    },
+    {
+      "key": "rptBookings",
+      "value": ""
+    }
+  ]
+}

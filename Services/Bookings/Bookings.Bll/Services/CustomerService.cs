@@ -20,6 +20,12 @@ public sealed class CustomerService(IUnitOfWork uow, IMapper mapper, ILogger<Cus
         return mapper.Map<CustomerDto>(customer);
     }
 
+    public async Task<CustomerDto?> FindByEmailAsync(string email, CancellationToken ct)
+    {
+        var customer = await uow.Customers.GetByEmailAsync(email, ct);
+        return customer is null ? null : mapper.Map<CustomerDto>(customer);
+    }
+
     public async Task<IReadOnlyList<CustomerDto>> SearchAsync(string? name, int page, int pageSize, CancellationToken ct)
     {
         var customers = await uow.Customers.SearchAsync(name, page, pageSize, ct);

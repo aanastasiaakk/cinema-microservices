@@ -5,6 +5,8 @@ namespace Bookings.Bll.Interfaces;
 public interface ICustomerService
 {
     Task<CustomerDto> GetAsync(long id, CancellationToken ct);
+    /// <summary>Лаб. 09: клієнт за email з токена (null — профілю клієнта ще немає).</summary>
+    Task<CustomerDto?> FindByEmailAsync(string email, CancellationToken ct);
     Task<IReadOnlyList<CustomerDto>> SearchAsync(string? name, int page, int pageSize, CancellationToken ct);
     Task<CustomerDto> CreateAsync(CreateCustomerDto input, CancellationToken ct);
     Task<CustomerDto> UpdateAsync(long id, UpdateCustomerDto input, CancellationToken ct);
@@ -19,6 +21,8 @@ public interface IBookingService
     Task<BookingDto> CreateAsync(CreateBookingDto input, CancellationToken ct);
     /// <summary>Created → AwaitingPayment.</summary>
     Task SubmitAsync(long id, CancellationToken ct);
+    /// <summary>Лаб. 09: змінити контактний телефон і коментар.</summary>
+    Task<BookingDto> UpdateDetailsAsync(long id, UpdateBookingDto input, CancellationToken ct);
     /// <summary>Paid → CheckedIn.</summary>
     Task CheckInAsync(long id, CancellationToken ct);
     /// <summary>Created / AwaitingPayment → Cancelled.</summary>

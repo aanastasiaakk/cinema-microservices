@@ -146,7 +146,7 @@ public sealed class GrpcAggregatorTests : IAsyncLifetime
             b.UseSetting("services:bookings-api:grpc:0", "http://bookings.test");
             b.UseSetting("services:catalog-api:grpc:0", "http://catalog.test");
             b.UseSetting("services:reviews-api:grpc:0", "http://reviews.test");
-            b.ConfigureTestServices(s => s.ConfigureHttpClientDefaults(h => h.ConfigurePrimaryHttpMessageHandler(() => grpcHandler)));
+            b.ConfigureTestServices(s => { s.ConfigureHttpClientDefaults(h => h.ConfigurePrimaryHttpMessageHandler(() => grpcHandler)); TestAuthHandler.Use(s); });
         });
         _client = factory.CreateClient();
     }

@@ -56,6 +56,35 @@ builder.Services.AddScoped<MovieRenamedHandler>();
 builder.Services.AddEventConsumer(CatalogSubscription.Reviews, events => events
     .On<MovieRenamedIntegrationEvent, MovieRenamedHandler>());
 
+
+// ---------- Лаб. 09: автентифікація — токени трьох постачальників, кожен валідується ЛОКАЛЬНО ----------
+// Схема Platform обирає обробник за issuer токена; без токена → 401, без permission → 403.
+builder.Services.AddAuthentication(PlatformAuth.Scheme)
+    .AddPolicyScheme(PlatformAuth.Scheme, "Auth Service / IdentityServer / Keycloak",
+        o => o.ForwardDefaultSelector = PlatformAuth.SelectScheme)
+    // Ч.1: Auth Service (ASP.NET Identity) — той самий issuer, audience і секрет (Jwt:SecretKey), без запиту до Auth Service
+    .AddJwtBearer(PlatformAuth.AuthService, o => PlatformAuth.ConfigureAuthService(o, builder.Configuration))
+    // Ч.2: Duende IdentityServer — Authority (ключі з /.well-known/openid-configuration) і Audience = ApiResource
+    .AddJwtBearer(PlatformAuth.IdentityServer, o =>
+    {
+        o.Authority = builder.Configuration["IdentityServer:Authority"];
+        o.Audience = "reviews_api";
+        o.RequireHttpsMetadata = false;
+        PlatformAuth.ConfigureExternal(o, PlatformAuth.IdentityServer, "role");
+    })
+    // Ч.3: Keycloak через Aspire service discovery ("keycloak"), realm CinemaRealm, audience = resource server
+    .AddKeycloakJwtBearer(serviceName: "keycloak", realm: PlatformAuth.KeycloakRealm, authenticationScheme: PlatformAuth.Keycloak, o =>
+    {
+        o.Audience = "reviews-api";
+        if (builder.Environment.IsDevelopment()) o.RequireHttpsMetadata = false;   // Keycloak у розробці — HTTP
+        PlatformAuth.ConfigureExternal(o, PlatformAuth.Keycloak, "roles");
+    });
+
+// ---------- Авторизація: політика на КОЖЕН permission (відгуки — будь-який автентифікований користувач) + scope-політики IdentityServer (gRPC від Aggregator) ----------
+builder.Services.AddAuthorizationBuilder()
+    .AddScopePolicies("reviews.read", "reviews.write");
+builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, PermissionAuthorizationHandler>();
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(o =>
 {
@@ -63,6 +92,7 @@ builder.Services.AddSwaggerGen(o =>
         Description = "Відгуки й обговорення фільмів (Проєкт №3: Clean Architecture + CQRS/MediatR + MongoDB)" });
     var xml = Path.Combine(AppContext.BaseDirectory, $"{Assembly.GetExecutingAssembly().GetName().Name}.xml");
     if (File.Exists(xml)) o.IncludeXmlComments(xml);
+    o.AddPlatformSecurity(builder.Configuration, "reviews.read", "reviews.write");
 });
 
 var app = builder.Build();
@@ -75,9 +105,11 @@ app.UseExceptionHandler();
 if (!app.Environment.IsProduction())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(o => o.UseIdentityServerOAuth(app.Configuration));
 }
 
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 app.MapGrpcService<ReviewsGrpcService>();
 app.MapGrpcHealthChecksService();

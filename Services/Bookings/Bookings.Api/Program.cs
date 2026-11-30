@@ -36,6 +36,38 @@ builder.Services.AddScoped<IPaymentService>(sp => new MeteredPaymentService(sp.G
 builder.Services.AddSingleton<BookingMetrics>();
 builder.Services.AddHostedService<BookingsSnapshotService>();
 
+
+// ---------- Лаб. 09: автентифікація — токени трьох постачальників, кожен валідується ЛОКАЛЬНО ----------
+// Схема Platform обирає обробник за issuer токена; без токена → 401, без permission → 403.
+builder.Services.AddAuthentication(PlatformAuth.Scheme)
+    .AddPolicyScheme(PlatformAuth.Scheme, "Auth Service / IdentityServer / Keycloak",
+        o => o.ForwardDefaultSelector = PlatformAuth.SelectScheme)
+    // Ч.1: Auth Service (ASP.NET Identity) — той самий issuer, audience і секрет (Jwt:SecretKey), без запиту до Auth Service
+    .AddJwtBearer(PlatformAuth.AuthService, o => PlatformAuth.ConfigureAuthService(o, builder.Configuration))
+    // Ч.2: Duende IdentityServer — Authority (ключі з /.well-known/openid-configuration) і Audience = ApiResource
+    .AddJwtBearer(PlatformAuth.IdentityServer, o =>
+    {
+        o.Authority = builder.Configuration["IdentityServer:Authority"];
+        o.Audience = "bookings_api";
+        o.RequireHttpsMetadata = false;
+        PlatformAuth.ConfigureExternal(o, PlatformAuth.IdentityServer, "role");
+    })
+    // Ч.3: Keycloak через Aspire service discovery ("keycloak"), realm CinemaRealm, audience = resource server
+    .AddKeycloakJwtBearer(serviceName: "keycloak", realm: PlatformAuth.KeycloakRealm, authenticationScheme: PlatformAuth.Keycloak, o =>
+    {
+        o.Audience = Permissions.Bookings.Resource;
+        if (builder.Environment.IsDevelopment()) o.RequireHttpsMetadata = false;   // Keycloak у розробці — HTTP
+        PlatformAuth.ConfigureExternal(o, PlatformAuth.Keycloak, "roles");
+    });
+
+// ---------- Авторизація: політика на КОЖЕН permission (Таблиця 8) + scope-політики IdentityServer (gRPC від Aggregator) ----------
+builder.Services.AddAuthorizationBuilder()
+    .AddPermissionPolicies(Permissions.Bookings.All)
+    .AddScopePolicies("bookings.read", "bookings.write");
+builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, PermissionAuthorizationHandler>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<Bookings.Api.Security.CurrentUser>();         // claims (email, ролі) у бізнес-логіці
+
 // ---------- Health checks (Лаб. 07): booking-db (SELECT 1) + gRPC Health Checking Protocol ----------
 builder.Services.AddBookingHealthChecks(connectionString);
 builder.Services.AddScoped<IShowtimeService, ShowtimeService>();
@@ -79,6 +111,7 @@ builder.Services.AddSwaggerGen(o =>
         Description = "Мікросервіс бронювання квитків (Проєкт №1: ADO.NET + Dapper)" });
     var xml = Path.Combine(AppContext.BaseDirectory, $"{Assembly.GetExecutingAssembly().GetName().Name}.xml");
     if (File.Exists(xml)) o.IncludeXmlComments(xml);
+    o.AddPlatformSecurity(builder.Configuration, "bookings.read", "bookings.write");
 });
 
 var app = builder.Build();
@@ -103,9 +136,11 @@ app.UseExceptionHandler();
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(o => o.UseIdentityServerOAuth(app.Configuration));   // «Authorize» у Swagger: Authorization Code + PKCE
 }
 
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 app.MapGrpcService<BookingGrpcService>();
 app.MapGrpcHealthChecksService();

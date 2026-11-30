@@ -13,6 +13,7 @@ namespace Reviews.WebApi.Grpc;
 /// той самий pipeline (Logging → Validation → Caching → Performance). Винятки → RpcException:
 /// NotFound → NOT_FOUND, ValidationException (FluentValidation) → INVALID_ARGUMENT, DomainException → INVALID_ARGUMENT.
 /// </summary>
+[Microsoft.AspNetCore.Authorization.Authorize(Policy = "reviews.read")]   // Лаб. 09: scope IdentityServer (Aggregator)
 public sealed class ReviewsGrpcService(ISender sender) : ReviewsGrpc.ReviewsService.ReviewsServiceBase
 {
     private const int MaxTake = 20;

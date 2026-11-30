@@ -75,6 +75,16 @@ public sealed class CreateBookingDto
     public List<CreateTicketDto> Tickets { get; set; } = [];
 }
 
+/// <summary>Лаб. 09: PUT /api/bookings/{id} — контактні дані бронювання.</summary>
+public sealed class UpdateBookingDto
+{
+    [Phone, MaxLength(30)]
+    public string? ContactPhone { get; set; }
+
+    [MaxLength(500)]
+    public string? Comment { get; set; }
+}
+
 /// <summary>Скасування бронювання (вхід).</summary>
 public sealed class CancelBookingDto
 {

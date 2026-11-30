@@ -1,0 +1,32 @@
+ +  keycloak:openid:ClientAuthorizationPermission bookings-api-perm-bookings-delete created (0.10s) 
+ +  keycloak:openid:ClientAuthorizationPermission bookings-api-perm-bookings-create created (0.10s) 
+ +  keycloak:openid:ClientAuthorizationPermission bookings-api-perm-bookings-approve created (0.10s) 
+ +  keycloak:openid:ClientAuthorizationPermission bookings-api-perm-bookings-read created (0.11s) 
+ +  pulumi:pulumi:Stack cinema-keycloak-dev created (2s) 
+Outputs:
+    AdminConsoleUrl: "http://localhost:8090/admin/master/console/#/CinemaRealm"
+    ClientIds      : [
+        [0]: "cinema-postman"
+        [1]: "cinema-swagger"
+        [2]: "cinema-aggregator"
+        [3]: "cinema-tests"
+        [4]: "bookings-api"
+        [5]: "catalog-api"
+        [6]: "payments-api"
+        [7]: "reviews-api"
+    ]
+    ClientSecrets  : [secret]
+    RealmUrl       : "http://localhost:8090/realms/CinemaRealm"
+    TestUsers      : [
+        [0]: "anna.admin (admin)"
+        [1]: "max.manager (manager)"
+        [2]: "olena.user (user)"
+        [3]: "ivan.guest (guest)"
+    ]
+    TokenEndpoint  : "http://localhost:8090/realms/CinemaRealm/protocol/openid-connect/token"
+
+Resources:
+    + 83 created
+
+Duration: 3s
+

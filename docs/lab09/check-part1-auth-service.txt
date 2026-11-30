@@ -1,0 +1,25 @@
+ 1. GET /api/bookings без токена → 401
+ 2. POST /auth/register → 201, emailConfirmed=False
+ 3. login до підтвердження email → 403 Email is not confirmed
+ 4. POST /auth/verify-email → 204
+ 5. той самий токен підтвердження вдруге → 400
+ 6. login → 200; access у тілі, expiresAt 2026-11-30T14:50:32.763934Z; Set-Cookie: cinema_refresh=…; expires=Mon, 07 Dec 2026 14:35:32 GMT; path=/auth; samesite=strict; httponly
+ 7. JWT: sub=464602da…, unique_name=olena8134, role=User, iss=cinema-auth, aud=cinema-platform, lifetime=15 хв
+ 8. POST /auth/refresh-token (cookie) → 200; новий refresh у cookie: True
+ 9. повторно СТАРИЙ refresh → 401 Reused
+10. актуальний refresh після виявленого повтору (усі відкликано) → 401
+11. історія refresh-токенів: active=False (Reuse of revoked refresh token detected); active=False (Replaced by new token (rotation))
+12. User → GET /users (лише Admin) → 403
+13. User → GET /users/{свій id} (owner) → 200
+14. User → POST /users/{id}/roles (лише Admin) → 403
+15. POST /auth/forgot-password → 202
+16. POST /auth/reset-password → 204
+17. той самий токен скидання вдруге → 400
+18. refresh, виданий до скидання пароля → 401 (відкликано)
+19. POST /auth/change-password → 204
+20. POST /auth/revoke-token → 204; refresh після revoke → 401
+21. POST /auth/logout → 204; refresh після logout → 401
+22. 5 невдалих спроб, потім правильний пароль → 403 Account is locked out
+23. Admin → GET /users → 200 (7 користувачів), ролі в токені ['User', 'Admin']
+24. Admin → POST /users/{id}/roles Admin → 204; ролі: ['User', 'Admin']
+25. Admin → DELETE /users/{id}/roles/Admin → 204; ролі: ['User']

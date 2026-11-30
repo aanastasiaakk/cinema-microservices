@@ -23,6 +23,8 @@ public sealed class MeteredBookingService(IBookingService inner, BookingMetrics 
         return booking;
     }
 
+    public Task<BookingDto> UpdateDetailsAsync(long id, UpdateBookingDto input, CancellationToken ct) =>
+        Measure("update", () => inner.UpdateDetailsAsync(id, input, ct));
     public Task SubmitAsync(long id, CancellationToken ct) => ChangeStatus("submit", BookingStatus.AwaitingPayment, () => inner.SubmitAsync(id, ct));
     public Task CheckInAsync(long id, CancellationToken ct) => ChangeStatus("check_in", BookingStatus.CheckedIn, () => inner.CheckInAsync(id, ct));
     public Task CancelAsync(long id, string? reason, CancellationToken ct) => ChangeStatus("cancel", BookingStatus.Cancelled, () => inner.CancelAsync(id, reason, ct));

@@ -126,6 +126,13 @@ public sealed class BookingService(IUnitOfWork uow, IMapper mapper, TimeProvider
         return created;
     }
 
+    public async Task<BookingDto> UpdateDetailsAsync(long id, UpdateBookingDto input, CancellationToken ct)
+    {
+        if (!await uow.Bookings.UpdateDetailsAsync(id, input.ContactPhone, input.Comment, User, ct))
+            throw new NotFoundException($"Booking {id} not found");
+        return await GetAsync(id, ct);
+    }
+
     public Task SubmitAsync(long id, CancellationToken ct) =>
         ChangeStatusAsync(id, BookingStatus.AwaitingPayment, null, ct);
 

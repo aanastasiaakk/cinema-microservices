@@ -1,0 +1,110 @@
+Previewing update (dev):
+    pulumi:pulumi:Stack cinema-keycloak-dev    All projects are up-to-date for restore.
+    pulumi:pulumi:Stack cinema-keycloak-dev  
+@ previewing update....
+ +  pulumi:providers:keycloak keycloak create 
+ +  keycloak:index:Realm cinema-realm create 
+ +  keycloak:openid:Client reviews-api create 
+ +  keycloak:openid:Client cinema-tests create 
+ +  keycloak:index:Role role-admin create 
+ +  keycloak:index:User user-anna.admin create 
+ +  keycloak:openid:Client cinema-swagger create 
+ +  keycloak:openid:Client catalog-api create 
+ +  keycloak:openid:Client payments-api create 
+ +  keycloak:index:User user-max.manager create 
+ +  keycloak:openid:Client cinema-aggregator create 
+ +  keycloak:index:Role role-user create 
+ +  keycloak:index:User user-olena.user create 
+ +  keycloak:openid:Client bookings-api create 
+ +  keycloak:index:Role role-guest create 
+ +  keycloak:index:User user-ivan.guest create 
+ +  keycloak:index:Role role-manager create 
+ +  keycloak:openid:Client cinema-postman create 
+ +  keycloak:openid:AudienceProtocolMapper tests-aud-bookings-api create 
+ +  keycloak:openid:UserRealmRoleProtocolMapper tests-roles create 
+ +  keycloak:openid:AudienceProtocolMapper tests-aud-reviews-api create 
+ +  keycloak:openid:AudienceProtocolMapper tests-aud-catalog-api create 
+ +  keycloak:openid:AudienceProtocolMapper tests-aud-payments-api create 
+ +  keycloak:index:UserRoles user-roles-anna.admin create 
+ +  keycloak:openid:AudienceProtocolMapper swagger-aud-bookings-api create 
+ +  keycloak:openid:AudienceProtocolMapper swagger-aud-catalog-api create 
+ +  keycloak:openid:AudienceProtocolMapper swagger-aud-payments-api create 
+ +  keycloak:openid:AudienceProtocolMapper swagger-aud-reviews-api create 
+ +  keycloak:openid:UserRealmRoleProtocolMapper swagger-roles create 
+ +  keycloak:openid:ClientRolePolicy catalog-api-policy-admin create 
+ +  keycloak:openid:ClientAuthorizationScope catalog-api-scope-catalog-read create 
+ +  keycloak:openid:ClientAuthorizationScope catalog-api-scope-catalog-create create 
+ +  keycloak:openid:ClientAuthorizationScope catalog-api-scope-catalog-update create 
+ +  keycloak:openid:ClientAuthorizationScope catalog-api-scope-catalog-delete create 
+ +  keycloak:openid:ClientAuthorizationScope catalog-api-scope-catalog-publish create 
+ +  keycloak:openid:ClientAuthorizationScope payments-api-scope-payments-refund create 
+ +  keycloak:openid:ClientAuthorizationScope payments-api-scope-payments-process create 
+ +  keycloak:openid:ClientAuthorizationScope payments-api-scope-payments-read create 
+ +  keycloak:openid:ClientRolePolicy catalog-api-policy-user create 
+ +  keycloak:openid:ClientRolePolicy payments-api-policy-user create 
+ +  keycloak:openid:ClientRolePolicy payments-api-policy-admin create 
+ +  keycloak:index:UserRoles user-roles-olena.user create 
+ +  keycloak:openid:ClientRolePolicy catalog-api-policy-guest create 
+ +  keycloak:index:UserRoles user-roles-ivan.guest create 
+ +  keycloak:index:UserRoles user-roles-max.manager create 
+ +  keycloak:openid:ClientAuthorizationScope bookings-api-scope-bookings-read create 
+ +  keycloak:openid:ClientAuthorizationScope bookings-api-scope-bookings-create create 
+ +  keycloak:openid:ClientRolePolicy payments-api-policy-guest create 
+ +  keycloak:openid:AudienceProtocolMapper aggregator-aud-bookings-api create 
+ +  keycloak:openid:ClientAuthorizationScope bookings-api-scope-bookings-update create 
+ +  keycloak:openid:ClientRolePolicy payments-api-policy-manager create 
+ +  keycloak:openid:ClientRolePolicy bookings-api-policy-guest create 
+ +  keycloak:openid:AudienceProtocolMapper aggregator-aud-payments-api create 
+ +  keycloak:openid:ClientAuthorizationScope bookings-api-scope-bookings-approve create 
+ +  keycloak:openid:ClientAuthorizationScope bookings-api-scope-bookings-delete create 
+ +  keycloak:openid:AudienceProtocolMapper aggregator-aud-reviews-api create 
+ +  keycloak:openid:AudienceProtocolMapper aggregator-aud-catalog-api create 
+ +  keycloak:openid:ClientRolePolicy bookings-api-policy-admin create 
+ +  keycloak:openid:ClientRolePolicy bookings-api-policy-user create 
+ +  keycloak:openid:ClientRolePolicy catalog-api-policy-manager create 
+ +  keycloak:openid:ClientRolePolicy bookings-api-policy-manager create 
+ +  keycloak:openid:UserRealmRoleProtocolMapper postman-roles create 
+ +  keycloak:openid:AudienceProtocolMapper postman-aud-catalog-api create 
+ +  keycloak:openid:AudienceProtocolMapper postman-aud-payments-api create 
+ +  keycloak:openid:AudienceProtocolMapper postman-aud-reviews-api create 
+ +  keycloak:openid:AudienceProtocolMapper postman-aud-bookings-api create 
+ +  keycloak:openid:ClientAuthorizationResource catalog-api-resource create 
+ +  keycloak:openid:ClientAuthorizationResource payments-api-resource create 
+ +  keycloak:openid:ClientAuthorizationResource bookings-api-resource create 
+ +  keycloak:openid:ClientAuthorizationPermission catalog-api-perm-catalog-publish create 
+ +  keycloak:openid:ClientAuthorizationPermission catalog-api-perm-catalog-read create 
+ +  keycloak:openid:ClientAuthorizationPermission payments-api-perm-payments-read create 
+ +  keycloak:openid:ClientAuthorizationPermission catalog-api-perm-catalog-update create 
+ +  keycloak:openid:ClientAuthorizationPermission catalog-api-perm-catalog-create create 
+ +  keycloak:openid:ClientAuthorizationPermission payments-api-perm-payments-process create 
+ +  keycloak:openid:ClientAuthorizationPermission payments-api-perm-payments-refund create 
+ +  keycloak:openid:ClientAuthorizationPermission catalog-api-perm-catalog-delete create 
+ +  keycloak:openid:ClientAuthorizationPermission bookings-api-perm-bookings-approve create 
+ +  keycloak:openid:ClientAuthorizationPermission bookings-api-perm-bookings-update create 
+ +  keycloak:openid:ClientAuthorizationPermission bookings-api-perm-bookings-create create 
+ +  keycloak:openid:ClientAuthorizationPermission bookings-api-perm-bookings-read create 
+ +  keycloak:openid:ClientAuthorizationPermission bookings-api-perm-bookings-delete create 
+ +  pulumi:pulumi:Stack cinema-keycloak-dev create 
+Outputs:
+    AdminConsoleUrl: "http://localhost:8090/admin/master/console/#/CinemaRealm"
+    ClientIds      : [
+        [0]: "cinema-postman"
+        [1]: "cinema-swagger"
+        [2]: "cinema-aggregator"
+        [3]: "cinema-tests"
+        [4]: "bookings-api"
+        [5]: "catalog-api"
+        [6]: "payments-api"
+        [7]: "reviews-api"
+    ]
+    ClientSecrets  : [secret]
+    RealmUrl       : "http://localhost:8090/realms/CinemaRealm"
+    TestUsers      : [
+        [0]: "anna.admin (admin)"
+        [1]: "max.manager (manager)"
+        [2]: "olena.user (user)"
+        [3]: "ivan.guest (guest)"
+    ]
+    TokenEndpoint  : "http://localhost:8090/realms/CinemaRealm/protocol/openid-connect/token"
+Resources:
+    + 83 to create

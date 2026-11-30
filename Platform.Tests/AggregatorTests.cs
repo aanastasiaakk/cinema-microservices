@@ -75,7 +75,7 @@ public sealed class AggregatorTests
             b.UseSetting("services:bookings-api:http:0", "http://bookings.test");
             b.UseSetting("services:catalog-api:http:0", "http://catalog.test");
             b.UseSetting("services:reviews-api:http:0", "http://reviews.test");
-            b.ConfigureTestServices(s => s.ConfigureHttpClientDefaults(h => h.ConfigurePrimaryHttpMessageHandler(() => stub)));
+            b.ConfigureTestServices(s => { s.ConfigureHttpClientDefaults(h => h.ConfigurePrimaryHttpMessageHandler(() => stub)); TestAuthHandler.Use(s); });
         });
         return (factory.CreateClient(), stub);
     }

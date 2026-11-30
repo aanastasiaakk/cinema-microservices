@@ -54,6 +54,16 @@ public sealed class ChangePriceDto
     public decimal Price { get; set; }
 }
 
+/// <summary>Лаб. 09: PUT /api/movies/{id} — назва і базова ціна.</summary>
+public sealed class UpdateMovieDto
+{
+    [Required, StringLength(200, MinimumLength = 1)]
+    public string Title { get; set; } = "";
+
+    [Range(typeof(decimal), "0.01", "100000", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)]
+    public decimal BasePrice { get; set; }
+}
+
 public sealed class RenameMovieDto
 {
     [Required, StringLength(200, MinimumLength = 1)]

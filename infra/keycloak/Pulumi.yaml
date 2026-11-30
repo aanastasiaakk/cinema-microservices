@@ -1,0 +1,14 @@
+name: cinema-keycloak
+runtime:
+  name: dotnet
+description: Лаб. 09, Ч.3 — realm CinemaRealm у Keycloak (resource servers, scopes, ролі, permission policies, clients, тестові користувачі) як код
+config:
+  cinema-keycloak:keycloakUrl:
+    description: Адреса Keycloak, розгорнутого через Aspire (AddKeycloak("keycloak", 8090))
+    default: http://localhost:8090
+  cinema-keycloak:adminUsername:
+    description: Адміністратор Keycloak (Aspire за замовчуванням — admin)
+    default: admin
+  cinema-keycloak:temporaryPasswords:
+    description: Тимчасові паролі тестових користувачів (зміна при першому вході)
+    default: true

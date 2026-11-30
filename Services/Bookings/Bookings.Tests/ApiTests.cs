@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.TestHost;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
@@ -15,6 +16,7 @@ public class ApiTests
             {
                 b.UseEnvironment("Development");
                 b.UseSetting("ConnectionStrings:CinemaBooking", TestDb.ConnectionString);
+                b.ConfigureTestServices(TestAuthHandler.Use);                       // Лаб. 09: запити від імені Admin
             })
             .CreateClient();
 

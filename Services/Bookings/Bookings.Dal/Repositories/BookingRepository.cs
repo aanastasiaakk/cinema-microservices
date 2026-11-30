@@ -89,6 +89,21 @@ public sealed class BookingRepository : BaseDapperRepository<Booking>, IBookingR
             await Connection.ExecuteAsync(Command(sql, details, ct));
         });
 
+    public Task<bool> UpdateDetailsAsync(long bookingId, string? contactPhone, string? comment, string user, CancellationToken ct = default) =>
+        SqlErrorMapper.RunAsync(async () =>
+        {
+            // деталі — частина агрегату Booking: аудит (UpdatedAt/By) і RowVersion змінюються в Bookings тим самим пакетом
+            const string sql = @"
+                UPDATE d SET d.ContactPhone = @ContactPhone, d.Comment = @Comment
+                FROM dbo.BookingDetails d JOIN dbo.Bookings b ON b.Id = d.BookingId
+                WHERE d.BookingId = @BookingId AND b.IsDeleted = 0;
+                IF @@ROWCOUNT = 1
+                    UPDATE dbo.Bookings SET UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @User WHERE Id = @BookingId;";
+            await EnsureOpenAsync(ct);
+            return await Connection.ExecuteAsync(Command(sql,
+                new { BookingId = bookingId, ContactPhone = contactPhone, Comment = comment, User = user }, ct)) > 0;
+        });
+
     public Task<bool> IsSeatTakenAsync(long showtimeId, byte row, byte seat, CancellationToken ct = default) =>
         SqlErrorMapper.RunAsync(async () =>
         {

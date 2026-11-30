@@ -1,0 +1,11 @@
+# Стек dev: локальний Keycloak з Aspire. Секрети (adminPassword, userPassword) встановлює deploy.sh.
+config:
+  cinema-keycloak:keycloakUrl: http://localhost:8090
+  cinema-keycloak:adminUsername: admin
+  # dev: постійні паролі, щоб автоматизована перевірка матриці могла отримати токени; у спільних середовищах — true
+  cinema-keycloak:temporaryPasswords: "false"
+  cinema-keycloak:adminPassword:
+    secure: v1:Y/uXON9XKffgJlHi:8IYuC5JzobHQDY7/WFXFk4kcomxemZs/v79+fpltk/JfsI+7ogc=
+  cinema-keycloak:userPassword:
+    secure: v1:d5U7B/1UlUIgvUhD:pzkPzwZEjtllklOa9Vku5FM+ObHW8CxWDLPUJQ==
+encryptionsalt: v1:6tMxZLyCwR8=:v1:xdb6VRPBavejeblf:lJ1IfBnYpygJD8t4jUIdMMM849mMTg==

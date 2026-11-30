@@ -9,6 +9,7 @@ namespace Reviews.WebApi.Controllers;
 /// </summary>
 [ApiController]
 [Produces("application/json")]
+[Microsoft.AspNetCore.Authorization.Authorize]   // Лаб. 09: лише автентифіковані користувачі (токен будь-якого з трьох IdP)
 public abstract class ApiControllerBase : ControllerBase
 {
     private ISender? _sender;

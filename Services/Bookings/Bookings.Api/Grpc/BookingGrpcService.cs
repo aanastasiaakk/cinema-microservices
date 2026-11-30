@@ -12,6 +12,7 @@ namespace Bookings.Api.Grpc;
 /// Aggregator: бронювання з квитками і ім'я клієнта (без email/телефону).
 /// Доменні винятки → RpcException: NotFound / InvalidArgument / FailedPrecondition.
 /// </summary>
+[Microsoft.AspNetCore.Authorization.Authorize(Policy = "bookings.read")]   // Лаб. 09: scope IdentityServer (Aggregator, Client Credentials)
 public sealed class BookingGrpcService(IBookingService bookings, ICustomerService customers)
     : BookingsGrpc.BookingService.BookingServiceBase
 {

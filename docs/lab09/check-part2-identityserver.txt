@@ -1,0 +1,13 @@
+ 1. discovery → 200: issuer http://localhost:5200, grant_types ['authorization_code', 'client_credentials', 'refresh_token', 'implicit', 'password', 'urn:ietf:params:oauth:grant-type:device_code', 'urn:openid:params:grant-type:ciba'], scopes 13
+ 2. Client Credentials (aggregator_service) → 200: client_id=aggregator_service, scope=['bookings.read', 'catalog.read', 'reviews.read'], aud=['bookings_api', 'catalog_api', 'reviews_api'], sub у токені: False
+ 3. aggregator_service просить scope, якого не має (payments.write) → 400 invalid_scope
+ 4. CC-токен → bookings-api GET /api/bookings/1 → 200
+ 5. CC-токен (лише *.read) → bookings-api DELETE /api/bookings/1 → 403
+ 6. CC-токен → payments-api GET /api/payments (audience payments_api відсутня) → 401
+ 7. public client swagger БЕЗ PKCE → 303, redirect → http://localhost:5200/home/error (True)
+ 8.    сторінка помилки IdentityServer: ['invalid_request\n                        ']
+ 9. login alice на сторінці Quickstart UI → 302, далі /connect/authorize/callback?client_id=swagger&response_type=
+10. /connect/authorize/callback → 303, redirect на http://localhost:5080/swagger/oauth2-redirect.html з code=так
+11. обмін code + code_verifier на токен → 200: sub=85e1e2d6…, name=None, role=admin, scope=['openid', 'profile', 'roles', 'bookings.read', 'bookings.write'], aud=bookings_api
+12. токен alice (bookings.read/write) → GET /api/bookings через Gateway → 200
+13. токен alice → GET /api/movies (audience catalog_api не запитано) → 401

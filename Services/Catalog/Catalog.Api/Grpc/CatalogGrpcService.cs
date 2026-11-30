@@ -13,6 +13,7 @@ namespace Catalog.Api.Grpc;
 /// Доменні винятки → RpcException з коректним статусом (NotFound / InvalidArgument / FailedPrecondition),
 /// а не загальний Internal.
 /// </summary>
+[Microsoft.AspNetCore.Authorization.Authorize(Policy = "catalog.read")]   // Лаб. 09: scope IdentityServer (Aggregator, Client Credentials)
 public sealed class CatalogGrpcService(IMovieService movies, IShowtimeService showtimes)
     : CatalogGrpc.CatalogService.CatalogServiceBase
 {

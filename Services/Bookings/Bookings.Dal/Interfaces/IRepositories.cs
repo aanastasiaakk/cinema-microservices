@@ -26,6 +26,8 @@ public interface IBookingRepository : IGenericRepository<Booking>
     Task<Booking?> GetWithTicketsAsync(long bookingId, CancellationToken ct = default);
     Task<IReadOnlyList<Booking>> GetByCustomerAsync(long customerId, string? status, int page, int pageSize, CancellationToken ct = default);
     Task AddDetailsAsync(BookingDetails details, CancellationToken ct = default);
+    /// <summary>Лаб. 09 (PUT /api/bookings/{id}): контактний телефон і коментар бронювання. false — бронювання немає.</summary>
+    Task<bool> UpdateDetailsAsync(long bookingId, string? contactPhone, string? comment, string user, CancellationToken ct = default);
     /// <summary>Чи зайняте місце не скасованим бронюванням. Блокує діапазон (UPDLOCK, HOLDLOCK) до кінця транзакції.</summary>
     Task<bool> IsSeatTakenAsync(long showtimeId, byte row, byte seat, CancellationToken ct = default);
     Task AddTicketAsync(Ticket ticket, CancellationToken ct = default);

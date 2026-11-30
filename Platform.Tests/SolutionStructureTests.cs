@@ -22,7 +22,7 @@ public class SolutionStructureTests
     [Fact]
     public void AppHost_references_all_runnable_projects()
         => Assert.Equal(
-            ["Bookings.Api", "Catalog.Api", "Platform.Aggregator", "Platform.ApiGateway", "Reviews.WebApi"],
+            ["Auth.Api", "Bookings.Api", "Catalog.Api", "Payments.Api", "Platform.Aggregator", "Platform.ApiGateway", "Platform.IdentityServer", "Reviews.WebApi"],
             Refs("Platform.AppHost/Platform.AppHost.csproj"));
 
     [Theory]

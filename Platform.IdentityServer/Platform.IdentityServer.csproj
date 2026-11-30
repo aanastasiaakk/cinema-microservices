@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Лаб. 09, Ч.2: Duende IdentityServer (OAuth 2.0 / OpenID Connect) — окрема база IdentityServerDb,
+       ASP.NET Identity (користувачі), EF-сховища Configuration і Operational, Quickstart UI (Pages, wwwroot). -->
+  <PropertyGroup>
+    <RootNamespace>Platform.IdentityServer</RootNamespace>
+    <NoWarn>$(NoWarn);IDE0130;CA2007;1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.ServiceDefaults\Platform.ServiceDefaults.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Duende.IdentityServer" Version="8.0.11" />
+    <PackageReference Include="Duende.IdentityServer.AspNetIdentity" Version="8.0.11" />
+    <PackageReference Include="Duende.IdentityServer.EntityFramework" Version="8.0.11" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>
