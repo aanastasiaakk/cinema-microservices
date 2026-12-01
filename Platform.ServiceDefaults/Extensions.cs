@@ -162,6 +162,12 @@ public static class Extensions
     ///  • /health       — усі перевірки з JSON-деталями (діагностика);  /alive — сумісність із шаблоном Aspire.
     /// Degraded (наприклад, недоступний Redis) повертає 200: сервіс працює, але без необов'язкової залежності.
     /// </summary>
+    /// <remarks>
+    /// Лаб. 10: endpoints зареєстровані в УСІХ середовищах (не лише Development, як у шаблоні Aspire) —
+    /// на них спираються проби Kubernetes: livenessProbe → /health/live (лише процес, без залежностей:
+    /// збій → перезапуск контейнера), readinessProbe → /health/ready (бази, кеш, брокер: збій → под
+    /// виключається з Service, але не перезапускається). Див. deploy/k8s/*-deployment.yaml.
+    /// </remarks>
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
         app.MapHealthChecks(LivenessEndpointPath, new HealthCheckOptions

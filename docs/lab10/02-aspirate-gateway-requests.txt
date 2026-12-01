@@ -1,0 +1,12 @@
+# Лаб. 10, Ч.1 — запити через Gateway платформи, розгорнутої aspirate (namespace cinema), 01.12.2026
+$ kubectl -n cinema port-forward service/gateway 8085:8080      # 8080 на цьому Mac зайнятий іншим проєктом
+$ curl http://localhost:8085/api/movies                           # без токена (Лаб. 09: Gateway валідує JWT)
+HTTP 401
+$ curl -X POST http://localhost:8085/auth/login -d '{"login":"admin","password":"…"}'   # auth-api у кластері
+→ accessToken (424 символи)
+$ curl "http://localhost:8085/api/movies?pageSize=3" -H "Authorization: Bearer <token>"
+{"items":[{"id":1,"title":"Довбуш","releaseYear":2023,"durationMin":120,"ageRating":"12+","basePrice":180.00,"isActive":true,…},{"id":3,"title":"Дюна: Частина друга",…},…]}
+HTTP 200
+$ curl "http://localhost:8085/api/aggregator/bookings/1/full" -H "Authorization: Bearer <token>"
+{"booking":{"id":1,"code":"SEED0001","status":"Paid","totalAmount":440,…},"customer":{"id":1,"fullName":"Олена Коваль"},"sessions":[{"showtimeId":1,"startsAt":"2027-01-15T18:00:00","movieTitle":"Довбуш","hallName":"Зал 1 (IMAX)",…}],…}
+HTTP 200     # Gateway → aggregator → gRPC bookings-api / catalog-api / reviews-api з токеном Client Credentials від identityserver

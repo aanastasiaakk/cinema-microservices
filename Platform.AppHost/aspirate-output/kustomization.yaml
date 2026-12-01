@@ -1,0 +1,23 @@
+namespace: cinema
+
+resources:
+- sql
+- mongo
+- redis
+- messaging
+- identityserver-sql
+- identityserver
+- keycloak
+- auth-api
+- bookings-api
+- catalog-api
+- reviews-api
+- payments-api
+- aggregator
+- gateway
+- namespace.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+

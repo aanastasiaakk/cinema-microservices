@@ -1,0 +1,51 @@
+# Інфраструктура для ручного розгортання: SQL Server для catalog-api (пароль sa — лише з Secret sql-secrets)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sql
+  namespace: cinema-manual
+  labels: { app: sql }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: sql }
+  strategy: { type: Recreate }
+  template:
+    metadata:
+      labels: { app: sql }
+    spec:
+      containers:
+      - name: sql
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 1433
+        env:
+        - { name: ACCEPT_EULA, value: "Y" }
+        - { name: MSSQL_MEMORY_LIMITMB, value: "1024" }
+        envFrom:
+        - secretRef:
+            name: sql-secrets                   # MSSQL_SA_PASSWORD
+        readinessProbe:
+          tcpSocket: { port: 1433 }
+          periodSeconds: 10
+        volumeMounts:
+        - name: data
+          mountPath: /var/opt/mssql            # дані переживають перезапуск пода
+      securityContext:
+        fsGroup: 10001                         # користувач mssql
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: sql-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sql-data
+  namespace: cinema-manual
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 2Gi

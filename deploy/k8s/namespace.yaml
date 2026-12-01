@@ -1,0 +1,5 @@
+# Лаб. 10, Ч.2: ручне розгортання — окремий namespace, щоб не змішувати з маніфестами aspirate (namespace cinema)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cinema-manual

@@ -1,0 +1,48 @@
+# Лаб. 10, Ч.2: catalog-api з власного Dockerfile (image catalog-api:v1), 2 репліки.
+# Проби — endpoints Лаб. 07 (Platform.ServiceDefaults, зареєстровані в усіх середовищах):
+#   liveness  /health/live  — лише процес: збій → перезапуск контейнера;
+#   readiness /health/ready — БД (catalog-db) і кеш: збій → под NotReady, Service не шле йому трафік.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-api
+  namespace: cinema-manual
+  labels: { app: catalog-api }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: catalog-api }
+  template:
+    metadata:
+      labels: { app: catalog-api }
+    spec:
+      containers:
+      - name: catalog-api
+        image: catalog-api:v1
+        imagePullPolicy: IfNotPresent          # локальний образ у Docker вузла (minikube docker-env / Docker Desktop)
+        ports:
+        - name: http
+          containerPort: 8080
+        - name: grpc
+          containerPort: 8081
+        envFrom:
+        - configMapRef:
+            name: catalog-api-config          # відкриті налаштування (configmap.yaml)
+        - secretRef:
+            name: catalog-secrets             # ConnectionStrings__CinemaCatalog, Jwt__SecretKey (kubectl create secret)
+        startupProbe:                          # перший старт: міграції EF Core і сідінг
+          httpGet: { path: /health/live, port: 8080 }
+          periodSeconds: 5
+          failureThreshold: 24
+        livenessProbe:
+          httpGet: { path: /health/live, port: 8080 }
+          periodSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet: { path: /health/ready, port: 8080 }
+          periodSeconds: 10
+          timeoutSeconds: 5                   # перевірка БД має власний таймаут 3 с
+          failureThreshold: 2
+        resources:
+          requests: { cpu: 100m, memory: 160Mi }
+          limits: { memory: 400Mi }

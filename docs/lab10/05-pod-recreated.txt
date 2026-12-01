@@ -1,0 +1,6 @@
+$ kubectl -n cinema-manual delete pod catalog-api-d58ffcf5c-gnsf2
+pod "catalog-api-d58ffcf5c-gnsf2" deleted from cinema-manual namespace
+$ kubectl -n cinema-manual get pods -l app=catalog-api   # Deployment одразу створює новий под
+NAME                          READY   STATUS    RESTARTS   AGE
+catalog-api-d58ffcf5c-7bs82   0/1     Running   0          3s
+catalog-api-d58ffcf5c-lxk6n   1/1     Running   0          2m26s

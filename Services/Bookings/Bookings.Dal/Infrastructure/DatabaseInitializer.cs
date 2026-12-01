@@ -19,7 +19,10 @@ public static partial class DatabaseInitializer
     public static async Task ApplyAsync(string connectionString, string scriptsFolder,
                                         ILogger logger, CancellationToken ct = default)
     {
-        await using var connection = new SqlConnection(connectionString);
+        // скрипти самі створюють базу (CREATE DATABASE / USE) — підключаємося до master: у Kubernetes бази ще немає
+        // (у режимі Aspire run її створює AppHost, у кластері — лише цей ініціалізатор)
+        var master = new SqlConnectionStringBuilder(connectionString) { InitialCatalog = "master" }.ConnectionString;
+        await using var connection = new SqlConnection(master);
         await OpenWithRetryAsync(connection, logger, ct);
 
         foreach (var file in Scripts)

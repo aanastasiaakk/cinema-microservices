@@ -1,0 +1,17 @@
+# ClusterIP Service: стабільна адреса й DNS-ім'я catalog-api; знаходить поди за лейблом app=catalog-api
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-api            # DNS-ім'я: http://catalog-api (повне: catalog-api.cinema-manual.svc.cluster.local)
+  namespace: cinema-manual
+spec:
+  type: ClusterIP              # доступний лише всередині кластера
+  selector:
+    app: catalog-api
+  ports:
+  - name: http
+    port: 80                   # порт сервісу
+    targetPort: 8080           # порт контейнера
+  - name: grpc
+    port: 8081
+    targetPort: 8081

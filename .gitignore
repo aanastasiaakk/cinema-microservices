@@ -14,3 +14,8 @@ TestResults/
 appsettings.*.local.json
 # logs (Serilog File sink)
 logs/
+
+# Лаб. 10: секрети, які aspirate-output отримує лише локально
+Platform.AppHost/aspirate-output/**/.*.secrets
+Platform.AppHost/aspirate-state.json
+Platform.AppHost/aspirate-manifest.json

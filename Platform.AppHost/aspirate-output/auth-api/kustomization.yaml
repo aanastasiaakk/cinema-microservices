@@ -1,0 +1,25 @@
+resources:
+- deployment.yaml
+- service.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+- name: auth-api-env
+  literals:
+    - OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY=in_memory
+    - ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
+    - Kestrel__Endpoints__http__Url=http://*:5130
+    - IDENTITYDB_HOST=sql
+    - IDENTITYDB_PORT=1433
+    - IDENTITYDB_USERNAME=sa
+    - IDENTITYDB_JDBCCONNECTIONSTRING=jdbc:sqlserver://sql:1433;databaseName=IdentityDb;trustServerCertificate=true
+    - IDENTITYDB_DATABASENAME=IdentityDb
+    - ASPNETCORE_URLS=http://+:8080;
+
+
+secretGenerator:
+- name: auth-api-secrets
+  envs:
+  - .auth-api.secrets

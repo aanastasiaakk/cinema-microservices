@@ -9,6 +9,7 @@ var builder = DistributedApplication.CreateBuilder(args);
 var sqlPassword = builder.AddParameter("sql-password", secret: true);
 var sql = builder.AddSqlServer("sql", sqlPassword)
                  .WithDataVolume("cinema-sql-data")
+                 .WithEnvironment("MSSQL_MEMORY_LIMITMB", "1024")   // Лаб. 10: SQL Server і в кластері (minikube), і локально — не більше 1 ГБ
                  .WithLifetime(ContainerLifetime.Persistent);
 
 // Імена баз = імена рядків підключення в appsettings сервісів (ConnectionStrings:<ім'я>)
@@ -49,6 +50,7 @@ var aggregatorSecret = builder.AddParameter("aggregator-client-secret",
 // ---------- Лаб. 09, Ч.2: Duende IdentityServer на ОКРЕМОМУ SQL Server (ізоляція даних безпеки від бізнес-баз) ----------
 var identityServerDb = builder.AddSqlServer("identityserver-sql", sqlPassword)
                               .WithDataVolume("cinema-identityserver-sql-data")
+                              .WithEnvironment("MSSQL_MEMORY_LIMITMB", "768")
                               .WithLifetime(ContainerLifetime.Persistent)
                               .AddDatabase("IdentityServerDb");
 var identityServer = builder.AddProject<Projects.Platform_IdentityServer>("identityserver")
@@ -61,6 +63,9 @@ var identityServerUrl = identityServer.GetEndpoint("http");
 // 8090, бо 8080 на цьому Mac зайнятий іншим проєктом. Volume зберігає realm і користувачів між перезапусками.
 var keycloak = builder.AddKeycloak("keycloak", 8090)
                       .WithDataVolume("cinema-keycloak-data")
+                      // Лаб. 10: у кластері Keycloak стартує командою start (production) — дозволяємо HTTP всередині кластера
+                      .WithEnvironment("KC_HTTP_ENABLED", "true")
+                      .WithEnvironment("KC_HOSTNAME_STRICT", "false")
                       .WithLifetime(ContainerLifetime.Persistent);
 
 // ---------- Лаб. 09, Ч.1: Auth Service (ASP.NET Identity + JWT) ----------
@@ -79,6 +84,7 @@ var bookings = builder.AddProject<Projects.Bookings_Api>("bookings-api")
        .WithHttpHealthCheck("/health/ready");                 // Лаб. 07: Dashboard показує стан, WaitFor чекає Healthy
 
 var catalog = builder.AddProject<Projects.Catalog_Api>("catalog-api")
+       .WithEnvironment("Database__SeedOnStartup", "true")    // Лаб. 10: демо-дані й у кластері (Production)
        .WithReference(catalogDb).WaitFor(catalogDb)           // схема — міграцією EF Core
        .WithReference(redis).WaitFor(redis)                   // дворівневий кеш L1 → L2 (Redis)
        .WithReference(rabbit).WaitFor(rabbit)                 // Лаб. 08: публікатор подій (exchange catalog-events)
@@ -118,6 +124,13 @@ builder.AddProject<Projects.Platform_ApiGateway>("gateway")
        .WithSecurity(jwtSecret, identityServerUrl, keycloak)  // Gateway валідує JWT перед проксіюванням
        .WaitFor(aggregator).WaitFor(auth)
        .WithHttpHealthCheck("/health/live");
+
+// ---------- Лаб. 10: сервісам потрібні лише ConnectionStrings__* і services__* (service discovery) ----------
+// Без окремих змінних HOST/PORT/PASSWORD/URI на кожне посилання: менше дублювання паролів у середовищі контейнерів
+// і в маніфестах Kubernetes, які генерує aspirate (Platform.AppHost/aspirate-output).
+foreach (var project in builder.Resources.OfType<ProjectResource>().ToList())
+    builder.CreateResourceBuilder(project).WithReferenceEnvironment(
+        ReferenceEnvironmentInjectionFlags.ConnectionString | ReferenceEnvironmentInjectionFlags.ServiceDiscovery);
 
 builder.Build().Run();
 

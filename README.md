@@ -1281,3 +1281,65 @@ cd infra/keycloak && ./deploy.sh preview   # потім ./deploy.sh up, ./deploy
 * [02-keycloak-clients.jpg](docs/lab09/02-keycloak-clients.jpg), [03-keycloak-bookings-permissions.jpg](docs/lab09/03-keycloak-bookings-permissions.jpg), [04-keycloak-users.jpg](docs/lab09/04-keycloak-users.jpg) — realm, створений `pulumi up`.
 * [05-identityserver-quickstart-login.jpg](docs/lab09/05-identityserver-quickstart-login.jpg), [06-identityserver-grants-alice.jpg](docs/lab09/06-identityserver-grants-alice.jpg) — Quickstart UI і grant після Authorization Code + PKCE.
 * [decoded-jwt.md](docs/lab09/decoded-jwt.md) — Identity (roles), Client Credentials (без sub), Keycloak manager (permissions).
+
+## 19. Лаб. 10: розгортання в Kubernetes — aspirate (Aspir8) і власні маніфести
+
+Платформа Лаб. 05–09 розгортається в локальному кластері двома способами. Кластер — minikube, окремий профіль `cinema` (Docker Desktop Kubernetes на цьому Mac вимкнений; команди для нього ті самі, контекст `docker-desktop`).
+
+### 19.1. Ч.1 — aspirate: маніфести всієї платформи з AppHost
+
+`Platform.AppHost/aspirate-output/` (kustomize, namespace `cinema`): Deployment + Service для **auth-api, identityserver, bookings-api, catalog-api, reviews-api, payments-api, aggregator, gateway**; StatefulSet + Service для **sql, identityserver-sql, mongo, redis, messaging (RabbitMQ), keycloak**; ConfigMap `<ресурс>-env` (адреси `services__…`, Kestrel, OTEL) і secretGenerator `<ресурс>-secrets`.
+
+```bash
+dotnet tool install -g aspirate
+minikube start -p cinema --driver=docker --container-runtime=docker --memory=6400 --cpus=8
+deploy/aspirate/generate.sh                       # образи (dotnet publish /t:PublishContainer) + маніфести
+kubectl apply -k Platform.AppHost/aspirate-output  # або: aspirate apply -i Platform.AppHost/aspirate-output
+kubectl -n cinema get pods -w
+kubectl -n cinema port-forward service/gateway 8085:8080   # порт 8080 Mac зайнятий іншим проєктом
+kubectl delete -k Platform.AppHost/aspirate-output   # або aspirate destroy — перед Ч.2
+```
+
+`deploy/aspirate/generate.sh` запускає `aspirate generate` (non-interactive, `--image-pull-policy IfNotPresent`, `--namespace cinema`) і три невеликі кроки сумісності aspirate 9.1 з Aspire 13 (усе описано в скриптах):
+
+* `manifest_fix.py` — тип `annotated.string` (URI-кодовані паролі) aspirate ще не знає → звичайні `{x.value}` (паролі генеруються лише з літер і цифр); дублікат binding `https` у проєктів (той самий порт) прибирається.
+* `output_fix.py` — `services__x__grpc__0` отримують схему `http://`; `port` Service = `targetPort`, щоб адреси, які aspirate кладе в ConfigMap, вели в под.
+* `secrets_split.py` — **у git немає відкритих секретів**: паролі, рядки підключення, ключ JWT і секрети клієнтів переносяться з ConfigMap у файли `.<ресурс>.secrets` (у `.gitignore`), kustomization отримує `secretGenerator`, Deployment/StatefulSet — `envFrom.secretRef`.
+
+Для кластера в AppHost додано: `WithReferenceEnvironment(ConnectionString | ServiceDiscovery)` для проєктів (без зайвих HOST/PASSWORD/URI у середовищі), `MSSQL_MEMORY_LIMITMB` для обох SQL Server, `KC_HTTP_ENABLED` для Keycloak (у кластері він стартує командою `start`), `Database__SeedOnStartup` для каталогу. `DatabaseInitializer` бронювань підключається до `master`, бо в кластері базу створюють лише скрипти Лаб. 01.
+
+Результат: усі **14 подів Running** (`docs/lab10/01-aspirate-pods-services.png`); через Gateway без токена → 401, з токеном auth-api → `GET /api/movies` 200, `GET /api/aggregator/bookings/1/full` 200 — Aggregator ходить у bookings / catalog / reviews по gRPC з токеном Client Credentials від identityserver у кластері (`02-aspirate-gateway-requests.png`).
+
+### 19.2. Ч.2 — власні Dockerfile і маніфести (`deploy/k8s/`)
+
+* **Багатоетапні Dockerfile** `Services/Catalog/Catalog.Api/Dockerfile` і `Platform.ApiGateway/Dockerfile`: образ SDK лише збирає — спершу копіюються тільки `.csproj` і виконується `dotnet restore` (окремий кешований шар), потім код, `dotnet build`, `dotnet publish`; фінальний образ — `aspnet:10.0`, порт 8080, не root.
+* **Deployment** catalog-api і gateway: `replicas: 2`, `imagePullPolicy: IfNotPresent`, `containerPort: 8080`, `livenessProbe` `/health/live`, `readinessProbe` `/health/ready` (endpoints Лаб. 07; `MapDefaultEndpoints` реєструє їх у всіх середовищах, а не лише в Development), для каталогу ще `startupProbe` на час міграцій.
+* **ClusterIP Service**: selector `app: catalog-api` / `app: gateway`, `port: 80 → targetPort: 8080`; ім'я Service = DNS-ім'я.
+
+### 19.3. Ч.3 — ConfigMap і Secret
+
+* `deploy/k8s/configmap.yaml`: `gateway-config` з адресами `services__catalog-api__http__0: "http://catalog-api"` (той самий формат, що й service discovery Aspire, — код Gateway не змінюється), `catalog-api-config`.
+* Secrets `sql-secrets`, `catalog-secrets` (`ConnectionStrings__CinemaCatalog`, `Jwt__SecretKey`), `gateway-secrets` (`Jwt__SecretKey` Лаб. 09) створюються командами `kubectl create secret generic …` (`deploy/k8s/README.md`) і підключаються через `envFrom: configMapRef / secretRef`.
+
+### 19.4. Перевірка (01.12.2026)
+
+| Сценарій | Результат |
+|---|---|
+| `kubectl -n cinema-manual get pods,services` | 2 × catalog-api, 2 × gateway, sql — Running; ClusterIP `catalog-api 80/TCP`, `gateway 80/TCP` (`03-manual-pods-services.png`) |
+| `port-forward service/gateway` + `GET /api/movies` | без токена 401; з токеном → 200 і фільми каталогу; лог Gateway: `route "catalog-movies" cluster "catalog" ("http://catalog-api/"): 200` (`04-manual-api-movies.png`) |
+| `kubectl delete pod catalog-api-…` | Deployment одразу створює новий под (`05-pod-recreated.png`) |
+| `scale deploy/sql --replicas=0` | catalog-api: Running, **0/1 Ready**, RESTARTS 0; `/health/live` 200, `/health/ready` 503 (`catalog-db` Unhealthy); після повернення бази — 1/1 без перезапуску (`06-readiness-db-down.png`) |
+| зміна `gateway-config` | змінна з'являється в контейнері лише після `rollout restart` (`07-configmap-secret.png`) |
+| `kubectl get secret gateway-secrets -o yaml` | `Opaque`, значення — Base64 (декодується, не шифрується) |
+
+### 19.5. aspirate vs власні маніфести
+
+| | aspirate (Ч.1) | власні (Ч.2–3) |
+|---|---|---|
+| Обсяг | уся платформа з однієї моделі AppHost, жодного YAML вручну | лише потрібні сервіси, кожне поле під контролем |
+| Образи | `dotnet publish /t:PublishContainer` (без Dockerfile) | багатоетапні Dockerfile |
+| Репліки, проби, ресурси | `replicas: 1`, **без liveness/readiness**, без limits | `replicas: 2`, проби Лаб. 07, requests/limits |
+| Порти | порти Kestrel з AppHost (5080, 5090…) | стандартні 8080 / Service 80 |
+| Конфігурація | ConfigMap на кожен ресурс; секрети — шифрований стан aspirate або окремий крок (тут `secrets_split.py`) | один ConfigMap з адресами + Secrets з `kubectl create secret` |
+| Інфраструктура | StatefulSet з PVC для SQL, Mongo, Redis, RabbitMQ, Keycloak | лише SQL Server для каталогу |
+| Сумісність | aspirate 9.1 ще не знає частини моделі Aspire 13 (потрібні кроки сумісності) | залежить лише від Kubernetes API |

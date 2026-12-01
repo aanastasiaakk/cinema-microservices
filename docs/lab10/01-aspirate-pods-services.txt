@@ -1,0 +1,31 @@
+NAME                                 READY   STATUS    RESTARTS   AGE     IP            NODE     NOMINATED NODE   READINESS GATES
+pod/aggregator-bdf88555f-q6g9c       1/1     Running   0          90s     10.244.0.27   cinema   <none>           <none>
+pod/auth-api-8886989cf-kfkt9         1/1     Running   0          3m14s   10.244.0.21   cinema   <none>           <none>
+pod/bookings-api-56d7dfd554-tsjnc    1/1     Running   0          90s     10.244.0.26   cinema   <none>           <none>
+pod/catalog-api-6fd74bd6c4-btqlc     1/1     Running   0          3m14s   10.244.0.22   cinema   <none>           <none>
+pod/gateway-76b99d6575-8mrjz         1/1     Running   0          3m15s   10.244.0.17   cinema   <none>           <none>
+pod/identityserver-8c4d85f67-lh6rl   1/1     Running   0          3m15s   10.244.0.19   cinema   <none>           <none>
+pod/identityserver-sql-0             1/1     Running   0          8m48s   10.244.0.13   cinema   <none>           <none>
+pod/keycloak-0                       1/1     Running   0          8m48s   10.244.0.4    cinema   <none>           <none>
+pod/messaging-0                      1/1     Running   0          8m48s   10.244.0.11   cinema   <none>           <none>
+pod/mongo-0                          1/1     Running   0          8m48s   10.244.0.14   cinema   <none>           <none>
+pod/payments-api-54f89d7589-qvhlq    1/1     Running   0          3m13s   10.244.0.24   cinema   <none>           <none>
+pod/redis-0                          1/1     Running   0          8m48s   10.244.0.15   cinema   <none>           <none>
+pod/reviews-api-7c65f54db4-ngb45     1/1     Running   0          3m15s   10.244.0.18   cinema   <none>           <none>
+pod/sql-0                            1/1     Running   0          8m47s   10.244.0.16   cinema   <none>           <none>
+
+NAME                         TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)              AGE     SELECTOR
+service/aggregator           ClusterIP   10.97.126.97     <none>        8080/TCP             8m48s   app=aggregator
+service/auth-api             ClusterIP   10.101.201.209   <none>        5130/TCP             8m48s   app=auth-api
+service/bookings-api         ClusterIP   10.104.163.155   <none>        5081/TCP,5080/TCP    8m48s   app=bookings-api
+service/catalog-api          ClusterIP   10.102.137.241   <none>        5091/TCP,5090/TCP    8m48s   app=catalog-api
+service/gateway              ClusterIP   10.105.24.89     <none>        8080/TCP             8m48s   app=gateway
+service/identityserver       ClusterIP   10.104.23.172    <none>        5200/TCP             8m48s   app=identityserver
+service/identityserver-sql   ClusterIP   10.105.150.86    <none>        1433/TCP             8m48s   app=identityserver-sql
+service/keycloak             ClusterIP   10.110.211.247   <none>        8080/TCP,9000/TCP    8m48s   app=keycloak
+service/messaging            ClusterIP   10.107.90.238    <none>        5672/TCP,15672/TCP   8m48s   app=messaging
+service/mongo                ClusterIP   10.108.248.178   <none>        27017/TCP            8m48s   app=mongo
+service/payments-api         ClusterIP   10.100.182.227   <none>        5120/TCP             8m48s   app=payments-api
+service/redis                ClusterIP   10.96.147.189    <none>        6379/TCP             8m48s   app=redis
+service/reviews-api          ClusterIP   10.110.2.146     <none>        5101/TCP,5100/TCP    8m48s   app=reviews-api
+service/sql                  ClusterIP   10.110.39.223    <none>        1433/TCP             8m48s   app=sql

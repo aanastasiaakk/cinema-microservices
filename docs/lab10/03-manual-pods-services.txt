@@ -1,0 +1,12 @@
+$ kubectl -n cinema-manual get pods,services
+NAME                              READY   STATUS    RESTARTS      AGE
+pod/catalog-api-d58ffcf5c-gnsf2   1/1     Running   1 (22s ago)   2m23s
+pod/catalog-api-d58ffcf5c-lxk6n   1/1     Running   0             2m23s
+pod/gateway-6485b858d7-gz8jx      1/1     Running   0             2m23s
+pod/gateway-6485b858d7-hj68t      1/1     Running   0             2m23s
+pod/sql-6d557b46c6-6vw4c          1/1     Running   0             2m44s
+
+NAME                  TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)           AGE
+service/catalog-api   ClusterIP   10.108.208.71   <none>        80/TCP,8081/TCP   2m23s
+service/gateway       ClusterIP   10.97.234.101   <none>        80/TCP            2m23s
+service/sql           ClusterIP   10.99.48.57     <none>        1433/TCP          2m44s

@@ -1,0 +1,14 @@
+$ kubectl -n cinema-manual scale deploy/sql --replicas=0   # база недоступна
+deployment.apps/sql scaled
+$ kubectl -n cinema-manual get pods -l app=catalog-api   # Running, але 0/1 Ready (readiness), RESTARTS = 0 (liveness проходить)
+NAME                           READY   STATUS    RESTARTS   AGE
+catalog-api-675cdb6dbc-2xgrg   0/1     Running   0          83s
+catalog-api-675cdb6dbc-zjkkh   0/1     Running   0          90s
+$ kubectl -n cinema-manual describe pod catalog-api-675cdb6dbc-2xgrg   (події)
+Warning  Unhealthy  6s (x3 over 17s)  kubelet            spec.containers{catalog-api}: Readiness probe failed: Get "http://10.244.0.37:8080/health/ready": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+$ curl http://<под>:8080/health/live  → 200
+$ curl http://<под>:8080/health/ready → 503 Unhealthy [('catalog-db', 'Unhealthy')]
+$ kubectl -n cinema-manual scale deploy/sql --replicas=1   # база повернулась → поди знову Ready без перезапуску
+NAME                           READY   STATUS    RESTARTS   AGE
+catalog-api-675cdb6dbc-2xgrg   1/1     Running   0          101s
+catalog-api-675cdb6dbc-zjkkh   1/1     Running   0          108s
